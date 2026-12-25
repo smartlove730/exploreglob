@@ -1,10 +1,10 @@
 @extends('layouts.app')
 @section('SeoTags')
     @include('partials.seo', [
-        'seo_title' => 'Postzy | Discover Stories, Guides & Insights',
-        'seo_description' => 'Discover curated stories, expert guides, and trending insights on Postzy. Your premium destination for quality content.',
-        'seo_keywords' => 'blogs, guides, stories, tips, categories, content, articles, postzy',
-        'og_image' => asset('images/postzy-logo.png'),
+        'seo_title' => 'Rankly | Discover Stories, Guides & Insights',
+        'seo_description' => 'Discover curated stories, expert guides, and trending insights on Rankly. Your premium destination for quality content.',
+        'seo_keywords' => 'blogs, guides, stories, tips, categories, content, articles, rankly',
+        'og_image' => asset('images/rankly-logo.png'),
     ])  
 @endsection
 @section('content')

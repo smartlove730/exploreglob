@@ -39,7 +39,7 @@
         <div class="admin-sidebar-brand-icon" style="width:32px;height:32px;border-radius:8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
         </div>
-        <span class="admin-mobile-brand-text">Postzy</span>
+        <span class="admin-mobile-brand-text">Rankly</span>
     </a>
     <button class="admin-mobile-toggle" onclick="toggleAdminSidebar()" aria-label="Toggle sidebar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
@@ -56,7 +56,7 @@
         <div class="admin-sidebar-brand-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
         </div>
-        <span class="admin-sidebar-brand-text">Postzy</span>
+        <span class="admin-sidebar-brand-text">Rankly</span>
         <span class="admin-sidebar-brand-badge">{{ $isAdmin ? 'Admin' : 'User' }}</span>
     </a>
 
@@ -189,10 +189,6 @@
         <a class="admin-nav-link {{ request()->routeIs('admin.saas.overview') ? 'active' : '' }}" href="{{ route('admin.saas.overview') }}">
             <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             SaaS Overview
-        </a>
-        <a class="admin-nav-link {{ request()->routeIs('admin.saas.plans*') ? 'active' : '' }}" href="{{ route('admin.saas.plans') }}">
-            <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            SaaS Plans
         </a>
         <a class="admin-nav-link {{ request()->routeIs('admin.saas.users*') ? 'active' : '' }}" href="{{ route('admin.saas.users') }}">
             <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>

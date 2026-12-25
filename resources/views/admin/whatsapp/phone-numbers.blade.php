@@ -457,11 +457,11 @@
                 if (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
                     capturedWabaId = data.data?.waba_id || null;
                     capturedPhoneNumberId = data.data?.phone_number_id || null;
-                    console.log('[Postzy] Meta Embedded Signup FINISH:', { capturedWabaId, capturedPhoneNumberId });
+                    console.log('[Rankly] Meta Embedded Signup FINISH:', { capturedWabaId, capturedPhoneNumberId });
                 } else if (data.event === 'CANCEL') {
-                    console.log('[Postzy] Meta Embedded Signup CANCELLED by user');
+                    console.log('[Rankly] Meta Embedded Signup CANCELLED by user');
                 } else if (data.event === 'ERROR') {
-                    console.error('[Postzy] Meta Embedded Signup ERROR:', data.data);
+                    console.error('[Rankly] Meta Embedded Signup ERROR:', data.data);
                 }
             }
         } catch (e) {
@@ -512,14 +512,14 @@
         FB.login(function(response) {
             if (response.authResponse) {
                 const code = response.authResponse.code;
-                console.log('[Postzy] Got auth code from FB.login, submitting to backend...');
+                console.log('[Rankly] Got auth code from FB.login, submitting to backend...');
 
                 // Wait a brief moment for the postMessage to arrive with waba_id + phone_number_id
                 setTimeout(() => {
                     submitEmbeddedSignup(code, capturedWabaId, capturedPhoneNumberId);
                 }, 800);
             } else {
-                console.log('[Postzy] User cancelled or did not authorize');
+                console.log('[Rankly] User cancelled or did not authorize');
                 // Re-enable buttons
                 document.querySelectorAll('#mainConnectBtn, #headerConnectBtn').forEach(btn => {
                     if (btn) { btn.disabled = false; btn.textContent = 'Connect with Meta'; }

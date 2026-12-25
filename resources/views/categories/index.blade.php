@@ -1,10 +1,10 @@
 @extends('layouts.app')
 @section('SeoTags')
     @include('partials.seo', [
-    'seo_title' => 'Postzy | Categories & Guides',
-    'seo_description' => 'Explore guides, destinations, itineraries, and tips. Discover inspiring stories and practical advice on Postzy.',
+    'seo_title' => 'Rankly | Categories & Guides',
+    'seo_description' => 'Explore guides, destinations, itineraries, and tips. Discover inspiring stories and practical advice on Rankly.',
     'seo_keywords' => 'blogs, guides, destinations, itineraries, tips, categories, content',
-    'og_image' => asset('images/postzy-logo.png'),
+    'og_image' => asset('images/rankly-logo.png'),
 ])  
 @endsection
 @section('content')

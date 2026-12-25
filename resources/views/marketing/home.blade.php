@@ -1,6 +1,6 @@
 @extends('marketing.layout')
 
-@section('title', 'Postzy — Smart Social Publishing & Automation Platform')
+@section('title', 'Rankly — Smart Social Publishing & Automation Platform')
 
 @section('content')
 <!-- Hero Section -->
@@ -13,7 +13,7 @@
             </div>
             <h1 class="hero-title">Plan, Schedule & Scale Content Effortlessly</h1>
             <p class="hero-subtitle">
-                Postzy empowers creators and marketing teams to schedule Facebook, Instagram, and WhatsApp campaigns with AI-crafted captions, smart queuing, and unified analytics.
+                Rankly empowers creators and marketing teams to schedule Facebook, Instagram, and WhatsApp campaigns with AI-crafted captions, smart queuing, and unified analytics.
             </p>
             <div class="d-flex flex-wrap gap-3 justify-content-center">
                 <a href="{{ route('register') }}" class="btn btn-light btn-lg">
@@ -30,7 +30,7 @@
 <!-- Features Section -->
 <div class="container my-5 py-4">
     <div class="text-center mb-5">
-        <h2 class="section-title">Why Marketing Teams Choose Postzy</h2>
+        <h2 class="section-title">Why Marketing Teams Choose Rankly</h2>
     </div>
 
     <div class="row g-4">
@@ -70,7 +70,7 @@
     <div class="p-5 rounded-4 text-center text-white position-relative overflow-hidden" style="background: var(--pz-gradient-primary); box-shadow: var(--pz-shadow-xl);">
         <div class="position-relative" style="z-index: 2;">
             <h2 class="fw-bold mb-3">Ready to Supercharge Your Social Media?</h2>
-            <p class="lead opacity-90 mb-4 mx-auto" style="max-width: 580px;">Join thousands of publishers creating and scheduling content smarter with Postzy.</p>
+            <p class="lead opacity-90 mb-4 mx-auto" style="max-width: 580px;">Join thousands of publishers creating and scheduling content smarter with Rankly.</p>
             <a href="{{ route('register') }}" class="btn btn-light btn-lg px-4">Create Free Account &rarr;</a>
         </div>
     </div>

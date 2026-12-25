@@ -1,6 +1,6 @@
 @extends('marketing.layout')
 
-@section('title', 'Data Deletion Instructions - Postzy')
+@section('title', 'Data Deletion Instructions - Rankly')
 
 @section('content')
 <section class="hero-section" style="min-height:25vh;">
@@ -18,18 +18,18 @@
                 <div class="card-body p-5">
                     <p class="text-muted mb-4">Last updated: {{ now()->format('F d, Y') }}</p>
 
-                    <p class="text-muted">If you connected Postzy to Facebook (Meta), you can request deletion of your connected data at any time.</p>
+                    <p class="text-muted">If you connected Rankly to Facebook (Meta), you can request deletion of your connected data at any time.</p>
 
                     <h2 class="h5 mt-4">Option 1: Remove via Facebook Settings</h2>
                     <ol class="text-muted">
                         <li>Go to Facebook <strong>Settings &amp; privacy</strong> &gt; <strong>Settings</strong>.</li>
                         <li>Open <strong>Apps and Websites</strong>.</li>
-                        <li>Select <strong>Postzy</strong> and choose <strong>Remove</strong>.</li>
+                        <li>Select <strong>Rankly</strong> and choose <strong>Remove</strong>.</li>
                         <li>Confirm removal to revoke token access from our app.</li>
                     </ol>
 
                     <h2 class="h5 mt-4">Option 2: Request Deletion Directly</h2>
-                    <p class="text-muted">Submit a deletion request through our <a href="{{ route('marketing.contact') }}">Contact page</a> using the subject line <strong>Data Deletion Request</strong> and include the email used in your Postzy account.</p>
+                    <p class="text-muted">Submit a deletion request through our <a href="{{ route('marketing.contact') }}">Contact page</a> using the subject line <strong>Data Deletion Request</strong> and include the email used in your Rankly account.</p>
 
                     <h2 class="h5 mt-4">What We Delete</h2>
                     <ul class="text-muted">

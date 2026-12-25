@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', 'Forgot Password — Postzy')
+@section('title', 'Forgot Password — Rankly')
 
 @section('content')
 <section class="auth-section">

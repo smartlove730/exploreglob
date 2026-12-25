@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════
- * POSTZY — High-Performance Animation Engine
+ * RANKLY — High-Performance Animation Engine
  * Smooth reveals, GSAP ScrollTrigger, counters & micro-interactions
  * ═══════════════════════════════════════════════════════════════
  */
@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const width = this.naturalWidth || this.width || 600;
             const height = this.naturalHeight || this.height || 400;
-            const title = (this.alt || 'Postzy Content').replace(/</g, '').replace(/>/g, '');
+            const title = (this.alt || 'Rankly Content').replace(/</g, '').replace(/>/g, '');
 
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
                 <defs>

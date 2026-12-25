@@ -24,7 +24,7 @@
                     <input type="text" name="name" class="form-control @error('name') is-invalid @enderror" 
                            placeholder="e.g. My Meta Production App" 
                            value="{{ old('name', $currentApp?->name ?? '') }}" required>
-                    <small class="text-muted">A friendly name to identify this app in Postzy.</small>
+                    <small class="text-muted">A friendly name to identify this app in Rankly.</small>
                     @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
 

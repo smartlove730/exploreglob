@@ -4,8 +4,8 @@
     @yield('SeoTags')
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/png" href="{{ asset('images/postzy-favicon.png') }}">
-    <title>@yield('title', 'Postzy — Authentication')</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/rankly-favicon.png') }}">
+    <title>@yield('title', 'Rankly — Authentication')</title>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,10 +26,10 @@
   <nav class="navbar navbar-expand-lg navbar-light fixed-top" id="mainNavbar">
     <div class="container">
       <a class="navbar-brand fw-bold" href="{{ url('/') }}">
-        @if(file_exists(public_path('images/postzy-logo.png')))
-        <img src="{{ asset('images/postzy-logo.png') }}" alt="Postzy logo" loading="eager" decoding="async">
+        @if(file_exists(public_path('images/rankly-logo.png')))
+        <img src="{{ asset('images/rankly-logo.png') }}" alt="Rankly logo" loading="eager" decoding="async">
         @endif
-        <span>Postzy</span>
+        <span>Rankly</span>
       </a>
 
       <div class="d-flex align-items-center gap-2">
@@ -53,10 +53,10 @@
         <div class="row g-4">
             <div class="col-12 col-md-6">
                 <a href="{{ url('/') }}" class="footer-brand text-decoration-none d-inline-flex align-items-center gap-2 mb-3">
-                    @if(file_exists(public_path('images/postzy-logo.png')))
-                    <img src="{{ asset('images/postzy-logo.png') }}" alt="Postzy logo" class="footer-logo">
+                    @if(file_exists(public_path('images/rankly-logo.png')))
+                    <img src="{{ asset('images/rankly-logo.png') }}" alt="Rankly logo" class="footer-logo">
                     @endif
-                    <span class="footer-brand-text">Postzy</span>
+                    <span class="footer-brand-text">Rankly</span>
                 </a>
                 <p class="footer-muted mt-2" style="font-size:0.875rem;">Your destination for discovering stories, guides, and insights from around the world.</p>
             </div>
@@ -71,7 +71,7 @@
                 </ul>
             </div>
         </div>
-        <p class="footer-copy mb-0">&copy; {{ date('Y') }} Postzy. All rights reserved.</p>
+        <p class="footer-copy mb-0">&copy; {{ date('Y') }} Rankly. All rights reserved.</p>
     </div>
 </footer>
 

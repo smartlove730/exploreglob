@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Postzy — Smart Social Publishing & Automation Platform')</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/postzy-favicon.png') }}">
+    <title>@yield('title', 'Rankly — Smart Social Publishing & Automation Platform')</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/rankly-favicon.png') }}">
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,10 +24,10 @@
 <nav class="navbar navbar-expand-lg navbar-light fixed-top" id="mainNavbar">
     <div class="container">
         <a class="navbar-brand fw-bold" href="{{ route('marketing.home') }}">
-            @if(file_exists(public_path('images/postzy-logo.png')))
-            <img src="{{ asset('images/postzy-logo.png') }}" alt="Postzy logo" loading="eager" decoding="async">
+            @if(file_exists(public_path('images/rankly-logo.png')))
+            <img src="{{ asset('images/rankly-logo.png') }}" alt="Rankly logo" loading="eager" decoding="async">
             @endif
-            <span>Postzy</span>
+            <span>Rankly</span>
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#publicNav">
             <span class="navbar-toggler-icon"></span>
@@ -64,7 +64,7 @@
 <footer class="site-footer">
     <div class="container position-relative" style="z-index:1">
         <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center small">
-            <span>&copy; {{ now()->year }} Postzy. All rights reserved.</span>
+            <span>&copy; {{ now()->year }} Rankly. All rights reserved.</span>
             <div class="d-flex gap-4">
                 <a href="{{ route('marketing.privacy') }}" class="text-decoration-none" style="color:var(--pz-slate-400)">Privacy Policy</a>
                 <a href="{{ route('marketing.terms') }}" class="text-decoration-none" style="color:var(--pz-slate-400)">Terms of Service</a>

@@ -31,7 +31,7 @@ class PostFailedNotification extends Notification
 
         return (new MailMessage)
             ->subject('Post publishing failed')
-            ->greeting('Postzy could not publish one of your posts')
+            ->greeting('Rankly could not publish one of your posts')
             ->line('A social post failed after the publishing queue retried it.')
             ->line('Post ID: '.$this->post->id)
             ->line('Error: '.$this->error)

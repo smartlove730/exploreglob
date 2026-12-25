@@ -62,13 +62,13 @@ class MailSettingsController extends Controller
 
         try {
             $mailConfig->apply($setting);
-            app(EmailLogService::class)->queued('test_email', $data['test_email'], 'Postzy test email', $request->user());
+            app(EmailLogService::class)->queued('test_email', $data['test_email'], 'Rankly test email', $request->user());
             Mail::to($data['test_email'])->send(new TestMail());
             $setting->update(['last_tested_at' => now()]);
 
             return back()->with('success', 'Test email sent successfully.');
         } catch (\Throwable $exception) {
-            app(EmailLogService::class)->failed('test_email', $data['test_email'], $exception->getMessage(), 'Postzy test email', $request->user());
+            app(EmailLogService::class)->failed('test_email', $data['test_email'], $exception->getMessage(), 'Rankly test email', $request->user());
 
             return back()->with('error', 'Unable to send test email: '.$exception->getMessage());
         }

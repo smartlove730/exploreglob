@@ -13,7 +13,7 @@ class TestMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Postzy test email');
+        return new Envelope(subject: 'Rankly test email');
     }
 
     public function content(): Content

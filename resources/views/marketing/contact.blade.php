@@ -1,6 +1,6 @@
 @extends('marketing.layout')
 
-@section('title', 'Contact - Postzy')
+@section('title', 'Contact - Rankly')
 
 @section('content')
 <section class="hero-section" style="min-height:30vh;">

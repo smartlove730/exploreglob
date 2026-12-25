@@ -1,6 +1,6 @@
 @extends('marketing.layout')
 
-@section('title', 'Features — Postzy Social Publishing')
+@section('title', 'Features — Rankly Social Publishing')
 
 @section('content')
 <section class="hero-section" style="min-height: 40vh; padding: 5rem 0 3.5rem;">
@@ -31,7 +31,7 @@
             <div class="saas-feature-card">
                 <div class="saas-feature-icon">📋</div>
                 <h4 class="fw-bold mb-2">Bulk CSV & Media Uploads</h4>
-                <p class="text-muted">Import hundreds of posts in one shot using simple CSV sheets. Postzy validates media links, captions, and scheduling slots with real-time error feedback.</p>
+                <p class="text-muted">Import hundreds of posts in one shot using simple CSV sheets. Rankly validates media links, captions, and scheduling slots with real-time error feedback.</p>
             </div>
         </div>
         <div class="col-md-6">

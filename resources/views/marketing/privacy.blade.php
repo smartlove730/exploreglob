@@ -1,6 +1,6 @@
 @extends('marketing.layout')
 
-@section('title', 'Privacy Policy - Postzy')
+@section('title', 'Privacy Policy - Rankly')
 
 @section('content')
 <section class="hero-section" style="min-height:25vh;">
@@ -18,7 +18,7 @@
                 <div class="card-body p-5">
                     <p class="text-muted mb-4">Last updated: {{ now()->format('F d, Y') }}</p>
 
-                    <p class="text-muted">This Privacy Policy explains how Postzy collects, uses, and protects information when you use our website and connected social publishing features, including Meta (Facebook) integrations.</p>
+                    <p class="text-muted">This Privacy Policy explains how Rankly collects, uses, and protects information when you use our website and connected social publishing features, including Meta (Facebook) integrations.</p>
 
                     <h2 class="h5 mt-4">1) Information We Collect</h2>
                     <ul class="text-muted">
