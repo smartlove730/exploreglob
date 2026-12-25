@@ -280,7 +280,14 @@
 
 <section class="billing-hero">
     <div class="container">
-        <a href="{{ route('app.dashboard') }}" class="back-link">← Back to Dashboard</a>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <a href="{{ route('app.dashboard') }}" class="back-link">← Back to Dashboard</a>
+            @if(auth()->check() && auth()->user()?->isAdmin())
+                <a href="{{ route('admin.saas.subscriptions') }}" class="btn btn-sm btn-outline-light" style="border-radius: 20px;">
+                    ⚙ Manage Customer Subscriptions (Admin)
+                </a>
+            @endif
+        </div>
         <h1 class="mt-3">Choose Your Plan</h1>
         <p>Simple, transparent pricing. Upgrade anytime.</p>
     </div>

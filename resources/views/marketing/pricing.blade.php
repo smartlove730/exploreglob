@@ -1,38 +1,77 @@
 @extends('marketing.layout')
 
-@section('title', 'Pricing - Postzy')
+@section('title', 'Pricing Plans — Postzy')
 
 @section('content')
-<section class="hero-section" style="min-height:35vh;">
+<section class="hero-section" style="min-height: 40vh; padding: 5rem 0 3.5rem;">
     <div class="container">
         <div class="hero-content">
-            <h1 class="hero-title">Simple Pricing</h1>
-            <p class="hero-subtitle">Plans for teams of every size. Start free, scale as you grow.</p>
+            <div class="hero-badge">
+                <span class="sparkle">💎</span>
+                <span>Transparent & Scalable Pricing</span>
+            </div>
+            <h1 class="hero-title">Predictable Plans for Growing Teams</h1>
+            <p class="hero-subtitle">
+                Choose the plan that suits your publishing frequency. Scale up or pause anytime with zero lock-in contracts.
+            </p>
         </div>
     </div>
 </section>
 
-<div class="container my-5">
-    <div class="row g-4">
-        @forelse($plans as $plan)
-            <div class="col-md-4">
-                <div class="animated-card" style="opacity:1;transform:none">
-                    <div class="card-body d-flex flex-column p-4">
-                        <h5 class="card-title">{{ $plan->name }}</h5>
-                        <p class="display-6 mb-0" style="font-weight:800;color:var(--pz-indigo)">{{ $plan->currency }} {{ number_format((float) $plan->price, 2) }}</p>
-                        <p class="text-muted">per {{ $plan->interval }}</p>
-                        <ul class="small text-muted ps-3 mb-4">
-                            <li>{{ $plan->post_limit }} posts / period</li>
-                            <li>Facebook: {{ $plan->facebook_enabled ? '✅ Yes' : '❌ No' }}</li>
-                            <li>Instagram: {{ $plan->instagram_enabled ? '✅ Yes' : '❌ No' }}</li>
-                        </ul>
-                        <a href="{{ route('register') }}" class="btn btn-primary mt-auto">Choose {{ $plan->name }}</a>
+<div class="container my-5 py-4">
+    <div class="row g-4 justify-content-center">
+        @forelse($plans as $index => $plan)
+            @php
+                $isFeatured = $loop->iteration == 2 || $loop->count == 1;
+            @endphp
+            <div class="col-md-6 col-lg-4">
+                <div class="pricing-card {{ $isFeatured ? 'featured' : '' }}">
+                    @if($isFeatured)
+                        <div class="pricing-badge">Most Popular</div>
+                    @endif
+
+                    <h4 class="fw-bold mb-1">{{ $plan->name }}</h4>
+                    <p class="text-muted small mb-3">Ideal for active creators and small businesses</p>
+
+                    <div class="d-flex align-items-baseline gap-1 my-3">
+                        <span class="h1 fw-bold mb-0 text-primary">{{ $plan->currency }} {{ number_format((float) $plan->price, 2) }}</span>
+                        <span class="text-muted small">/ {{ $plan->interval }}</span>
                     </div>
+
+                    <ul class="list-unstyled my-4 flex-grow-1">
+                        <li class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+                            <span class="text-success fw-bold">&check;</span>
+                            <span><strong>{{ number_format($plan->post_limit) }}</strong> Posts per period</span>
+                        </li>
+                        <li class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+                            <span class="{{ $plan->facebook_enabled ? 'text-success' : 'text-muted' }} fw-bold">{{ $plan->facebook_enabled ? '✓' : '—' }}</span>
+                            <span class="{{ $plan->facebook_enabled ? '' : 'text-muted text-decoration-line-through' }}">Facebook Pages & Groups</span>
+                        </li>
+                        <li class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+                            <span class="{{ $plan->instagram_enabled ? 'text-success' : 'text-muted' }} fw-bold">{{ $plan->instagram_enabled ? '✓' : '—' }}</span>
+                            <span class="{{ $plan->instagram_enabled ? '' : 'text-muted text-decoration-line-through' }}">Instagram Direct Publishing</span>
+                        </li>
+                        <li class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+                            <span class="text-success fw-bold">&check;</span>
+                            <span>Content Calendar & Queue</span>
+                        </li>
+                        <li class="d-flex align-items-center gap-2">
+                            <span class="text-success fw-bold">&check;</span>
+                            <span>Standard Support</span>
+                        </li>
+                    </ul>
+
+                    <a href="{{ route('register') }}" class="btn {{ $isFeatured ? 'btn-primary' : 'btn-outline-primary' }} w-100 py-2">
+                        Get Started with {{ $plan->name }}
+                    </a>
                 </div>
             </div>
         @empty
-            <div class="col-12">
-                <div class="alert alert-secondary mb-0">Pricing plans are being updated. Please check back shortly.</div>
+            <div class="col-12 col-md-8 text-center py-5">
+                <div class="alert alert-secondary py-4 shadow-sm">
+                    <h5>Pricing Plans are being updated</h5>
+                    <p class="mb-0 text-muted">Please contact our team or check back shortly.</p>
+                </div>
             </div>
         @endforelse
     </div>

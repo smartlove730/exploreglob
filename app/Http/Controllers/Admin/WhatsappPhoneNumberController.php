@@ -536,14 +536,15 @@ class WhatsappPhoneNumberController extends Controller
     private function extractMessagingTier(array $details): string
     {
         if (isset($details['messaging_limit_tier'])) {
-            return match($details['messaging_limit_tier']) {
+            $tier = $details['messaging_limit_tier'];
+            return match($tier) {
                 'TIER_50' => '50',
                 'TIER_250' => '250',
                 'TIER_1K' => '1K',
                 'TIER_10K' => '10K',
                 'TIER_100K' => '100K',
                 'TIER_UNLIMITED' => 'UNLIMITED',
-                default => $details['messaging_limit_tier'],
+                default => str_replace('TIER_', '', $tier),
             };
         }
         return '1K';

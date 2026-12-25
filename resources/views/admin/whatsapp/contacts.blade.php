@@ -159,14 +159,25 @@
                     </select>
                     <noscript><button type="submit" class="btn btn-sm btn-primary">Filter</button></noscript>
                     
-                    <div class="ms-auto">
-                        <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                            Bulk Actions
+                    <div class="ms-auto d-flex gap-2">
+                        <div class="dropdown">
+                            <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                Bulk Actions
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                <li><button type="button" class="dropdown-item" onclick="openBulkGroupModal()">Add to Group</button></li>
+                            </ul>
+                        </div>
+                        <button type="submit" form="deleteAllForm" class="btn btn-sm btn-outline-danger">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            Delete All
                         </button>
-                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                            <li><button type="button" class="dropdown-item" onclick="openBulkGroupModal()">Add to Group</button></li>
-                        </ul>
                     </div>
+                </form>
+                
+                <form id="deleteAllForm" action="{{ route('admin.whatsapp.contacts.destroyAll') }}" method="POST" class="d-none" onsubmit="return confirm('Are you sure you want to delete all contacts? They will be moved to trash.');">
+                    @csrf
+                    @method('DELETE')
                 </form>
                 
                 <div class="table-responsive">
@@ -306,6 +317,18 @@
             
             <!-- Trash Tab -->
             <div class="tab-pane fade" id="trash-tab-pane" role="tabpanel" aria-labelledby="trash-tab" tabindex="0">
+                <div class="p-3 border-bottom d-flex justify-content-end align-items-center bg-light">
+                    @if(count($trashedContacts) > 0)
+                    <form action="{{ route('admin.whatsapp.contacts.emptyTrash') }}" method="POST" onsubmit="return confirm('Are you sure you want to permanently delete all contacts in the trash? This action cannot be undone.');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            Empty Trash
+                        </button>
+                    </form>
+                    @endif
+                </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light text-muted small">
@@ -389,42 +412,47 @@
                 <h5 class="modal-title fw-bold" id="importModalLabel">Import Contacts</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <p class="text-muted small mb-0">Upload a CSV or Excel file containing your contacts. Ensure you have a 'Phone Number' column.</p>
-                    <a href="{{ route('admin.whatsapp.contacts.sample') }}" class="btn btn-sm btn-outline-secondary text-nowrap ms-3 d-flex align-items-center gap-1">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        Sample CSV
-                    </a>
+            <form action="{{ route('admin.whatsapp.contacts.import') }}" method="POST" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-body">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <p class="text-muted small mb-0">Upload a CSV file containing your contacts. Ensure you have a 'Phone Number' column.</p>
+                        <a href="{{ route('admin.whatsapp.contacts.sample') }}" class="btn btn-sm btn-outline-secondary text-nowrap ms-3 d-flex align-items-center gap-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                            Sample CSV
+                        </a>
+                    </div>
+                    
+                    <div class="upload-area mb-4" onclick="document.getElementById('importFile').click()" ondragover="event.preventDefault()" ondrop="event.preventDefault(); document.getElementById('importFile').files = event.dataTransfer.files; document.getElementById('fileNameDisplay').innerText = event.dataTransfer.files[0].name">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="upload-area-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        <h6 class="fw-bold mb-1">Click to upload or drag and drop</h6>
+                        <p class="text-muted small mb-0">CSV (Max 5MB)</p>
+                        <input type="file" name="file" id="importFile" class="d-none" accept=".csv" required onchange="document.getElementById('fileNameDisplay').innerText = this.files[0].name">
+                        <div id="fileNameDisplay" class="mt-2 text-primary fw-medium small"></div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Add to Group (Optional)</label>
+                        <select name="group_id" class="form-select">
+                            <option value="">Select a group...</option>
+                            @foreach($groups as $group)
+                                <option value="{{ $group->id }}">{{ $group->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="opted_in" id="optInCheck" value="1" checked>
+                        <label class="form-check-label small" for="optInCheck">
+                            Mark all imported contacts as Opted-in
+                        </label>
+                    </div>
                 </div>
-                
-                <div class="upload-area mb-4">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="upload-area-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                    <h6 class="fw-bold mb-1">Click to upload or drag and drop</h6>
-                    <p class="text-muted small mb-0">CSV, XLSX, or XLS (Max 5MB)</p>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn wa-btn">Import Data</button>
                 </div>
-                
-                <div class="mb-3">
-                    <label class="form-label fw-semibold small">Add to Group (Optional)</label>
-                    <select class="form-select">
-                        <option value="">Select a group...</option>
-                        @foreach($groups as $group)
-                            <option value="{{ $group->id }}">{{ $group->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                
-                <div class="form-check mb-2">
-                    <input class="form-check-input" type="checkbox" id="optInCheck" checked>
-                    <label class="form-check-label small" for="optInCheck">
-                        Mark all imported contacts as Opted-in
-                    </label>
-                </div>
-            </div>
-            <div class="modal-footer border-top-0 pt-0">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn wa-btn">Import Data</button>
-            </div>
+            </form>
         </div>
     </div>
 </div>

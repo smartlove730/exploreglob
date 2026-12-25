@@ -109,6 +109,15 @@
                                     </button>
                                 </form>
                             @endif
+                            @if($item->status === 'failed')
+                                <form method="POST" action="{{ route('admin.automations.queue-item.retry', $item) }}" class="d-inline">
+                                    @csrf
+                                    <button class="btn btn-sm btn-outline-primary" title="Retry this failed post" onclick="return confirm('Retry sharing this failed post?')">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                                        Retry
+                                    </button>
+                                </form>
+                            @endif
                             @if(in_array($item->status, ['queued', 'failed', 'skipped']))
                                 <form method="POST" action="{{ route('admin.automations.queue-item.delete', $item) }}" class="d-inline">
                                     @csrf

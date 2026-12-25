@@ -22,12 +22,18 @@ class FacebookSettingsController extends Controller
 
     public function index(Request $request)
     {
-        $apps = FacebookApp::query()->ownedBy(Auth::user())->where('is_active', true)->orderBy('name')->get();
+        $apps = FacebookApp::query()->ownedBy(Auth::user())->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get();
+        if ($apps->isEmpty() && !Auth::user()?->isAdmin()) {
+            $apps = FacebookApp::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get();
+        }
+
         $selectedAppId = (int) $request->integer('app_id');
 
         if ($selectedAppId <= 0) {
             $selectedAppId = (int) ($apps->first()?->id ?? $this->resolveDefaultApp()?->id ?? 0);
         }
+
+        $selectedApp = FacebookApp::find($selectedAppId);
 
         $accountQuery = FacebookAccount::with(['pages.facebookAccount', 'app'])
             ->where('user_id', Auth::id());
@@ -41,6 +47,7 @@ class FacebookSettingsController extends Controller
         return view('admin.facebook.settings', [
             'apps' => $apps,
             'selectedAppId' => $selectedAppId,
+            'selectedApp' => $selectedApp,
             'account' => $account,
             'pages' => $account?->pages->sortByDesc('last_synced_at') ?? collect(),
         ]);
@@ -253,11 +260,29 @@ class FacebookSettingsController extends Controller
         $ownedApp = FacebookApp::query()
             ->ownedBy(Auth::user())
             ->where('is_active', true)
+            ->where('is_default', true)
+            ->first()
+            ?? FacebookApp::query()
+            ->ownedBy(Auth::user())
+            ->where('is_active', true)
             ->orderBy('id')
             ->first();
 
         if ($ownedApp) {
             return $ownedApp;
+        }
+
+        $platformApp = FacebookApp::query()
+            ->where('is_active', true)
+            ->where('is_default', true)
+            ->first()
+            ?? FacebookApp::query()
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->first();
+
+        if ($platformApp) {
+            return $platformApp;
         }
 
         $envAppId = (string) config('services.facebook.app_id');
@@ -276,6 +301,7 @@ class FacebookSettingsController extends Controller
                 'app_secret' => $envAppSecret,
                 'redirect_uri' => $envRedirectUri,
                 'is_active' => true,
+                'is_default' => true,
             ]
         );
 

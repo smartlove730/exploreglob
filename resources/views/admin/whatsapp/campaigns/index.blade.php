@@ -65,6 +65,10 @@
                                 <div class="small text-muted mt-1">{{ $campaign->scheduled_at->format('M d, H:i') }}</div>
                             @elseif($campaign->status === 'processing')
                                 <span class="badge bg-primary">Processing</span>
+                            @elseif($campaign->status === 'stopped')
+                                <span class="badge bg-danger">Stopped</span>
+                            @elseif($campaign->status === 'deleted')
+                                <span class="badge bg-secondary">Deleted</span>
                             @else
                                 <span class="badge bg-success">Completed</span>
                             @endif
@@ -86,11 +90,35 @@
                                 <small class="text-muted">{{ $campaign->created_at->format('h:i A') }}</small>
                             </span>
                         </td>
-                        <td class="text-end pe-4">
+                        <td class="text-end pe-4 d-flex gap-2 justify-content-end">
                             <a href="{{ route('admin.whatsapp.campaigns.export', $campaign->id) }}" class="btn btn-sm btn-outline-secondary" title="Export CSV">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                                 Export
                             </a>
+                            @if(in_array($campaign->status, ['pending', 'scheduled', 'processing']))
+                            <form action="{{ route('admin.whatsapp.campaigns.force-batch', $campaign->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to force the next batch of messages to send immediately today? This will bypass your daily limit pause for the next batch.');">
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-outline-primary" title="Force Next Batch">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                                    Force Next Batch
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.whatsapp.campaigns.stop', $campaign->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to stop this campaign? Running jobs will be halted.');">
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-outline-warning" title="Stop Campaign">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
+                                    Stop
+                                </button>
+                            </form>
+                            @endif
+                            <form action="{{ route('admin.whatsapp.campaigns.destroy', $campaign->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this campaign? It will be removed and any pending jobs will be stopped.');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Campaign">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                    Delete
+                                </button>
+                            </form>
                         </td>
                     </tr>
                     @empty

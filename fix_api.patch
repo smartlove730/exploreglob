@@ -1,0 +1,40 @@
+--- app/Http/Controllers/Api/WhatsappApiController.php
++++ app/Http/Controllers/Api/WhatsappApiController.php
+@@ -20,7 +20,8 @@
+             'template_id' => 'required|exists:whatsapp_templates,id',
+             'number' => 'required|string',
+             'file' => 'nullable|string',
+-            'name' => 'nullable|string'
++            'name' => 'nullable|string',
++            'otp' => 'nullable|string'
+         ]);
+ 
+         if ($validator->fails()) {
+@@ -130,8 +131,8 @@
+             }
+         }
+ 
+-        // Process name if provided
+-        if ($request->filled('name')) {
++        // Process name if provided and it's not an authentication template
++        if ($request->filled('name') && $template->category !== 'AUTHENTICATION') {
+             $components[] = [
+                 "type" => "body",
+                 "parameters" => [
+@@ -145,15 +146,15 @@
+         if ($template->category === 'AUTHENTICATION') {
+             $hasBody = false;
+             $hasButton = false;
+-            $otpValue = (string) rand(100000, 999999);
++            $otpValue = $request->filled('otp') ? $request->otp : (string) rand(100000, 999999);
+ 
+             foreach ($components as $component) {
+                 if (isset($component['type']) && strtolower($component['type']) === 'body') {
+                     $hasBody = true;
+-                    if (isset($component['parameters'][0]['text'])) {
+-                        $otpValue = $component['parameters'][0]['text'];
+-                    }
++                    // We no longer overwrite otpValue here since we don't add 'name' to components for auth templates
+                 }
+                 if (isset($component['type']) && strtolower($component['type']) === 'button') {
+                     $hasButton = true;

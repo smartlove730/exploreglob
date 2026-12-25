@@ -1,339 +1,222 @@
-// GSAP Animations for Blog Platform
+/**
+ * ═══════════════════════════════════════════════════════════════
+ * POSTZY — High-Performance Animation Engine
+ * Smooth reveals, GSAP ScrollTrigger, counters & micro-interactions
+ * ═══════════════════════════════════════════════════════════════
+ */
 
-// Wait for DOM to be ready
-document.addEventListener('DOMContentLoaded', function() {
-    
-    // Register GSAP ScrollTrigger plugin
-    if (typeof gsap !== 'undefined' && gsap.registerPlugin) {
-        gsap.registerPlugin(ScrollTrigger);
+document.addEventListener('DOMContentLoaded', () => {
+    'use strict';
+
+    const hasGSAP = typeof window.gsap !== 'undefined';
+    const hasScrollTrigger = typeof window.ScrollTrigger !== 'undefined' && hasGSAP;
+
+    if (hasScrollTrigger) {
+        window.gsap.registerPlugin(window.ScrollTrigger);
     }
 
-    // Navbar scroll effect
-    const navbar = document.querySelector('.navbar');
+    /* ─── 1. Navbar Glassmorphism & Scroll Transition ─── */
+    const navbar = document.getElementById('mainNavbar') || document.querySelector('.navbar');
     if (navbar) {
-        window.addEventListener('scroll', function() {
-            if (window.scrollY > 50) {
-                navbar.style.boxShadow = '0 4px 20px rgba(0, 0, 0, 0.1)';
-                navbar.style.padding = '0.5rem 0';
+        let lastScrollY = window.scrollY;
+        const updateNavbar = () => {
+            const currentScrollY = window.scrollY;
+            if (currentScrollY > 20) {
+                navbar.classList.add('scrolled');
             } else {
-                navbar.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.08)';
-                navbar.style.padding = '1rem 0';
+                navbar.classList.remove('scrolled');
             }
+            lastScrollY = currentScrollY;
+        };
+        window.addEventListener('scroll', updateNavbar, { passive: true });
+        updateNavbar();
+    }
+
+    /* ─── 2. Numeric Counter Animation ─── */
+    const animateCounter = (el) => {
+        if (el.dataset.animated === 'true') return;
+        el.dataset.animated = 'true';
+
+        const rawValue = el.getAttribute('data-counter') || el.innerText.trim();
+        const cleanedNumber = parseFloat(rawValue.replace(/[^0-9.-]/g, ''));
+        if (isNaN(cleanedNumber)) return;
+
+        const isInt = Number.isInteger(cleanedNumber);
+        const prefix = rawValue.match(/^[^0-9.-]+/)?.[0] || '';
+        const suffix = rawValue.match(/[^0-9.-]+$/)?.[0] || '';
+        const duration = 1400; // ms
+        const startTime = performance.now();
+
+        const updateCount = (now) => {
+            const progress = Math.min((now - startTime) / duration, 1);
+            // Ease-out cubic
+            const easeOut = 1 - Math.pow(1 - progress, 3);
+            const currentVal = cleanedNumber * easeOut;
+
+            const formatted = isInt
+                ? Math.round(currentVal).toLocaleString()
+                : currentVal.toFixed(1);
+
+            el.innerText = `${prefix}${formatted}${suffix}`;
+
+            if (progress < 1) {
+                requestAnimationFrame(updateCount);
+            } else {
+                el.innerText = rawValue;
+            }
+        };
+
+        requestAnimationFrame(updateCount);
+    };
+
+    /* ─── 3. Intersection Observer for Scroll Reveals ─── */
+    const revealElements = document.querySelectorAll(
+        '.animated-card, .category-card, .dash-stat-card, .dash-panel, .reveal-on-scroll, .fade-in-up, [data-counter]'
+    );
+
+    if ('IntersectionObserver' in window && revealElements.length > 0) {
+        const revealObserver = new IntersectionObserver(
+            (entries, observer) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        const target = entry.target;
+                        target.classList.add('in-view');
+
+                        // Animate counters if present
+                        if (target.hasAttribute('data-counter') || target.classList.contains('counter-value')) {
+                            animateCounter(target);
+                        }
+                        const nestedCounters = target.querySelectorAll('[data-counter]');
+                        nestedCounters.forEach(animateCounter);
+
+                        observer.unobserve(target);
+                    }
+                });
+            },
+            {
+                rootMargin: '0px 0px -50px 0px',
+                threshold: 0.12,
+            }
+        );
+
+        revealElements.forEach((el) => revealObserver.observe(el));
+    } else {
+        // Fallback if IntersectionObserver not available
+        revealElements.forEach((el) => {
+            el.classList.add('in-view');
+            if (el.hasAttribute('data-counter')) animateCounter(el);
         });
     }
 
-    // Animate cards on page load
-    const animatedCards = document.querySelectorAll('.animated-card');
-    if (animatedCards.length > 0 && typeof gsap !== 'undefined') {
-        gsap.fromTo(animatedCards, 
-            {
-                opacity: 0,
-                y: 50,
-                scale: 0.9
-            },
-            {
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                duration: 0.8,
-                stagger: 0.1,
-                ease: 'power3.out'
-            }
-        );
-    }
+    /* ─── 4. GSAP Enhanced Scroll & Stagger (When Available) ─── */
+    if (hasGSAP) {
+        const gsap = window.gsap;
 
-    // Animate category cards
-    const categoryCards = document.querySelectorAll('.category-card');
-    if (categoryCards.length > 0 && typeof gsap !== 'undefined') {
-        gsap.fromTo(categoryCards,
-            {
-                opacity: 0,
-                scale: 0.8,
-                rotation: -5
-            },
-            {
-                opacity: 1,
-                scale: 1,
-                rotation: 0,
-                duration: 0.6,
-                stagger: 0.1,
-                ease: 'back.out(1.7)'
-            }
-        );
-    }
+        // Hero Entrance
+        const heroTitle = document.querySelector('.hero-title');
+        const heroSubtitle = document.querySelector('.hero-subtitle');
+        const heroActions = document.querySelector('.hero-content .btn, .hero-content .d-flex');
+        const heroBadge = document.querySelector('.hero-badge');
 
-    // Hero section animation
-    const heroTitle = document.querySelector('.hero-title');
-    const heroSubtitle = document.querySelector('.hero-subtitle');
-    
-    if (heroTitle && typeof gsap !== 'undefined') {
-        gsap.fromTo(heroTitle,
-            {
-                opacity: 0,
-                y: -50,
-                scale: 0.8
-            },
-            {
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                duration: 1,
-                ease: 'power3.out'
-            }
-        );
-    }
+        const heroTimeline = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
-    if (heroSubtitle && typeof gsap !== 'undefined') {
-        gsap.fromTo(heroSubtitle,
-            {
-                opacity: 0,
-                y: 20
-            },
-            {
-                opacity: 1,
-                y: 0,
-                duration: 1,
-                delay: 0.3,
-                ease: 'power2.out'
-            }
-        );
-    }
-
-    // Blog sections scroll animation
-    const blogSections = document.querySelectorAll('.blog-section');
-    if (blogSections.length > 0 && typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
-        blogSections.forEach((section, index) => {
-            gsap.fromTo(section,
-                {
-                    opacity: 0,
-                    y: 50
-                },
-                {
-                    opacity: 1,
-                    y: 0,
-                    duration: 0.8,
-                    scrollTrigger: {
-                        trigger: section,
-                        start: 'top 80%',
-                        end: 'bottom 20%',
-                        toggleActions: 'play none none none'
-                    },
-                    ease: 'power2.out'
-                }
-            );
-        });
-    }
-
-    // Blog cover image animation
-    const blogCoverImage = document.querySelector('.blog-cover-image');
-    if (blogCoverImage && typeof gsap !== 'undefined') {
-        gsap.fromTo(blogCoverImage,
-            {
-                opacity: 0,
-                scale: 1.1
-            },
-            {
-                opacity: 1,
-                scale: 1,
-                duration: 1.2,
-                ease: 'power2.out'
-            }
-        );
-    }
-
-    // Related blog cards animation
-    const relatedBlogCards = document.querySelectorAll('.related-blog-card');
-    if (relatedBlogCards.length > 0 && typeof gsap !== 'undefined') {
-        if (typeof ScrollTrigger !== 'undefined') {
-            gsap.fromTo(relatedBlogCards,
-                {
-                    opacity: 0,
-                    y: 40,
-                    scale: 0.9
-                },
-                {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    duration: 0.6,
-                    stagger: 0.15,
-                    scrollTrigger: {
-                        trigger: '.related-blogs-section',
-                        start: 'top 70%',
-                        toggleActions: 'play none none none'
-                    },
-                    ease: 'power2.out'
-                }
-            );
-        } else {
-            // Fallback without ScrollTrigger
-            gsap.fromTo(relatedBlogCards,
-                {
-                    opacity: 0,
-                    y: 40,
-                    scale: 0.9
-                },
-                {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    duration: 0.6,
-                    stagger: 0.15,
-                    delay: 0.3,
-                    ease: 'power2.out'
-                }
-            );
+        if (heroBadge) {
+            heroTimeline.fromTo(heroBadge, { opacity: 0, y: -20, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.6 });
         }
-    }
+        if (heroTitle) {
+            heroTimeline.fromTo(heroTitle, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8 }, '-=0.3');
+        }
+        if (heroSubtitle) {
+            heroTimeline.fromTo(heroSubtitle, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.7 }, '-=0.5');
+        }
+        if (heroActions) {
+            heroTimeline.fromTo(heroActions, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6 }, '-=0.4');
+        }
 
-    // Hashtags animation
-    const hashtags = document.querySelectorAll('.hashtag');
-    if (hashtags.length > 0 && typeof gsap !== 'undefined') {
-        gsap.fromTo(hashtags,
-            {
-                opacity: 0,
-                scale: 0,
-                rotation: -180
-            },
-            {
-                opacity: 1,
-                scale: 1,
-                rotation: 0,
-                duration: 0.5,
-                stagger: 0.05,
-                ease: 'back.out(1.7)'
-            }
-        );
-    }
-
-    // Button hover effects
-    const buttons = document.querySelectorAll('.btn-primary');
-    buttons.forEach(button => {
-        button.addEventListener('mouseenter', function() {
-            if (typeof gsap !== 'undefined') {
-                gsap.to(this, {
-                    scale: 1.05,
-                    duration: 0.3,
-                    ease: 'power2.out'
-                });
-            }
-        });
-        
-        button.addEventListener('mouseleave', function() {
-            if (typeof gsap !== 'undefined') {
-                gsap.to(this, {
-                    scale: 1,
-                    duration: 0.3,
-                    ease: 'power2.out'
-                });
-            }
-        });
-    });
-
-    // Section title animation
-    const sectionTitles = document.querySelectorAll('.section-title');
-    if (sectionTitles.length > 0 && typeof gsap !== 'undefined') {
-        if (typeof ScrollTrigger !== 'undefined') {
-            sectionTitles.forEach(title => {
-                gsap.fromTo(title,
-                    {
-                        opacity: 0,
-                        y: -30
-                    },
+        // Section Title Reveals
+        if (hasScrollTrigger) {
+            document.querySelectorAll('.section-title').forEach((title) => {
+                gsap.fromTo(
+                    title,
+                    { opacity: 0, y: 25 },
                     {
                         opacity: 1,
                         y: 0,
-                        duration: 0.8,
+                        duration: 0.7,
                         scrollTrigger: {
                             trigger: title,
                             start: 'top 85%',
-                            toggleActions: 'play none none none'
+                            toggleActions: 'play none none none',
                         },
-                        ease: 'power2.out'
                     }
                 );
             });
         }
     }
 
-    // Parallax effect for hero section
-    const heroSection = document.querySelector('.hero-section');
-    if (heroSection && typeof gsap !== 'undefined') {
-        window.addEventListener('scroll', function() {
-            const scrolled = window.pageYOffset;
-            if (scrolled < heroSection.offsetHeight) {
-                gsap.to(heroSection, {
-                    y: scrolled * 0.5,
-                    duration: 0.3,
-                    ease: 'none'
-                });
+    /* ─── 5. Interactive Card Hover Lift & Magnetic Tilt ─── */
+    const interactiveCards = document.querySelectorAll('.animated-card, .category-card, .dash-stat-card');
+    interactiveCards.forEach((card) => {
+        card.addEventListener('mouseenter', () => {
+            card.style.transition = 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease';
+        });
+
+        card.addEventListener('mouseleave', () => {
+            card.style.transform = '';
+        });
+    });
+
+    /* ─── 6. Back to Top Button ─── */
+    let backToTopBtn = document.getElementById('backToTopBtn');
+    if (!backToTopBtn && document.querySelector('footer')) {
+        backToTopBtn = document.createElement('button');
+        backToTopBtn.id = 'backToTopBtn';
+        backToTopBtn.className = 'back-to-top-btn';
+        backToTopBtn.setAttribute('aria-label', 'Back to top');
+        backToTopBtn.innerHTML = `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="18 15 12 9 6 15"></polyline>
+            </svg>
+        `;
+        document.body.appendChild(backToTopBtn);
+
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 350) {
+                backToTopBtn.classList.add('visible');
+            } else {
+                backToTopBtn.classList.remove('visible');
             }
+        }, { passive: true });
+
+        backToTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         });
     }
 
-    // Image loading error handler - replace with SVG placeholder (no external requests)
-    const images = document.querySelectorAll('img');
-    images.forEach(img => {
-        // #region agent log
-        let errorHandled = false;
-        // #endregion
-        
-        img.addEventListener('error', function(e) {
-            // #region agent log
-            fetch('http://127.0.0.1:7242/ingest/ffb9fee4-cb58-4096-a251-97bedfe37eac',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'animations.js:277',message:'Image error handler triggered',data:{src:this.src,hasPlaceholderClass:this.classList.contains('image-placeholder'),errorHandled:errorHandled},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
-            // #endregion
-            
-            // Prevent infinite loops
-            if (errorHandled || this.classList.contains('image-placeholder')) {
-                // #region agent log
-                fetch('http://127.0.0.1:7242/ingest/ffb9fee4-cb58-4096-a251-97bedfe37eac',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'animations.js:284',message:'Error already handled, skipping',data:{errorHandled:errorHandled},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
-                // #endregion
-                return;
-            }
-            
-            errorHandled = true;
-            
-            // Use inline SVG as fallback - no external request needed
-            const width = this.naturalWidth || this.width || 800;
-            const height = this.naturalHeight || this.height || 600;
-            const text = this.alt || 'Image';
-            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect fill="#6366f1" width="100%" height="100%"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="${Math.min(width, height) / 15}" font-weight="600">${text}</text></svg>`;
-            const svgDataUri = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-            
-            // #region agent log
-            fetch('http://127.0.0.1:7242/ingest/ffb9fee4-cb58-4096-a251-97bedfe37eac',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'animations.js:296',message:'Applying SVG placeholder',data:{width:width,height:height,text:text},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
-            // #endregion
-            
-            this.src = svgDataUri;
-            this.classList.add('image-placeholder');
-        }, { once: true }); // Use once option to prevent multiple handlers
-    });
+    /* ─── 7. Image Error Graceful Fallback (Pure SVG) ─── */
+    document.querySelectorAll('img').forEach((img) => {
+        img.addEventListener('error', function () {
+            if (this.dataset.fallbackApplied) return;
+            this.dataset.fallbackApplied = 'true';
 
-    // Card hover effects with GSAP
-    const cards = document.querySelectorAll('.animated-card, .related-blog-card');
-    cards.forEach(card => {
-        card.addEventListener('mouseenter', function() {
-            if (typeof gsap !== 'undefined') {
-                gsap.to(this, {
-                    y: -10,
-                    scale: 1.02,
-                    duration: 0.4,
-                    ease: 'power2.out'
-                });
-            }
-        });
-        
-        card.addEventListener('mouseleave', function() {
-            if (typeof gsap !== 'undefined') {
-                gsap.to(this, {
-                    y: 0,
-                    scale: 1,
-                    duration: 0.4,
-                    ease: 'power2.out'
-                });
-            }
-        });
-    });
+            const width = this.naturalWidth || this.width || 600;
+            const height = this.naturalHeight || this.height || 400;
+            const title = (this.alt || 'Postzy Content').replace(/</g, '').replace(/>/g, '');
 
-    console.log('Animations initialized successfully!');
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+                <defs>
+                    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#4f46e5" />
+                        <stop offset="100%" stop-color="#7c3aed" />
+                    </linearGradient>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#g)" />
+                <circle cx="${width / 2}" cy="${height / 2 - 15}" r="28" fill="rgba(255,255,255,0.2)" />
+                <text x="${width / 2}" y="${height / 2 + 35}" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Inter,sans-serif" font-size="14" font-weight="600" text-anchor="middle" opacity="0.95">${title}</text>
+            </svg>`;
+
+            this.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+            this.classList.add('img-fallback-loaded');
+        }, { once: true });
+    });
 });

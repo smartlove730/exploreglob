@@ -16,7 +16,7 @@
     <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet">
     <link href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.bootstrap5.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('/css/admin-panel.css') }}">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/animations.js'])
     @stack('styles')
 </head>
 <body class="admin-body">
@@ -168,18 +168,16 @@
         @endif
         @endif
 
-        @if($isAdmin)
         <!-- Account -->
         <div class="admin-nav-section">Account</div>
-        <a class="admin-nav-link {{ request()->routeIs('app.billing.*') ? 'active' : '' }}" href="{{ route('app.billing.plans') }}">
+        <a class="admin-nav-link {{ $isAdmin ? (request()->routeIs('admin.saas.subscriptions*') || request()->routeIs('admin.subscriptions*') ? 'active' : '') : (request()->routeIs('app.billing.*') ? 'active' : '') }}" href="{{ $isAdmin ? route('admin.saas.subscriptions') : route('app.billing.plans') }}">
             <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-            Subscription
+            {{ $isAdmin ? 'Subscriptions' : 'Subscription' }}
         </a>
-        <a class="admin-nav-link {{ request()->routeIs('app.settings.*') ? 'active' : '' }}" href="{{ route('app.settings.index') }}">
-            <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <a class="admin-nav-link {{ request()->routeIs('app.settings.*') || request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ $isAdmin ? route('admin.settings') : route('app.settings.index') }}">
+            <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             Settings
         </a>
-        @endif
 
         @if($isAdmin)
         <!-- System -->
@@ -188,9 +186,17 @@
             <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
             Mail Settings
         </a>
-        <a class="admin-nav-link {{ request()->routeIs('admin.saas.*') ? 'active' : '' }}" href="{{ route('admin.saas.overview') }}">
+        <a class="admin-nav-link {{ request()->routeIs('admin.saas.overview') ? 'active' : '' }}" href="{{ route('admin.saas.overview') }}">
             <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            SaaS Management
+            SaaS Overview
+        </a>
+        <a class="admin-nav-link {{ request()->routeIs('admin.saas.plans*') ? 'active' : '' }}" href="{{ route('admin.saas.plans') }}">
+            <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            SaaS Plans
+        </a>
+        <a class="admin-nav-link {{ request()->routeIs('admin.saas.users*') ? 'active' : '' }}" href="{{ route('admin.saas.users') }}">
+            <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            SaaS Users
         </a>
         @endif
     </nav>
@@ -209,6 +215,28 @@
 
 <!-- Main Content -->
 <main class="admin-main">
+    <div class="admin-topbar">
+        <div class="admin-topbar-breadcrumb">
+            <h1 class="admin-topbar-title h5 mb-0">@yield('title', 'Console')</h1>
+            <div class="admin-live-badge d-none d-sm-inline-flex">
+                <span class="admin-live-dot"></span>
+                <span>Live System</span>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ url('/') }}" target="_blank" class="btn btn-sm btn-outline-secondary d-none d-md-inline-flex align-items-center gap-1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                <span>View Site</span>
+            </a>
+            <div class="admin-wallet-pill">
+                <svg class="admin-wallet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2"></path>
+                    <path d="M21 12H17a2 2 0 0 0-2 2v0a2 2 0 0 0 2 2h4"></path>
+                </svg>
+                <span class="admin-wallet-val">₹{{ number_format(auth()->user()->wallet_balance ?? 0, 2) }}</span>
+            </div>
+        </div>
+    </div>
     @include('admin.partials.alerts')
     @yield('content')
 </main>

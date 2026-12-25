@@ -3,9 +3,16 @@
 @section('title', 'SaaS Subscriptions')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">Subscriptions</h1>
-    <a href="{{ route('admin.saas.overview') }}" class="btn btn-outline-secondary btn-sm">Back to Overview</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0">Customer Subscriptions</h1>
+        <p class="text-muted small mb-0">Manage customer subscriptions, quotas, and account status.</p>
+    </div>
+    <div class="btn-group">
+        <a href="{{ route('admin.saas.overview') }}" class="btn btn-outline-secondary btn-sm">Overview</a>
+        <a href="{{ route('admin.saas.plans') }}" class="btn btn-outline-secondary btn-sm">Plans</a>
+        <a href="{{ route('admin.saas.users') }}" class="btn btn-outline-secondary btn-sm">Users</a>
+    </div>
 </div>
 
 <div class="card border-0 shadow-sm">

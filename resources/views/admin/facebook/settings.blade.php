@@ -4,29 +4,92 @@
 
 @section('content')
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-    <h1 class="h3 mb-0">Facebook Settings</h1>
-</div>
-
-<div class="card border-0 shadow-sm mb-3">
-    <div class="card-body">
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('admin.facebook.connect', ['app_id' => $selectedAppId]) }}" class="btn btn-primary">Connect Facebook</a>
-
-            @if($account)
-            <form method="POST" action="{{ route('admin.facebook.refresh-token') }}">
-                @csrf
-                <input type="hidden" name="app_id" value="{{ $selectedAppId }}">
-                <button class="btn btn-outline-primary">Refresh Token</button>
-            </form>
-            <form method="POST" action="{{ route('admin.facebook.sync-pages') }}">
-                @csrf
-                <input type="hidden" name="app_id" value="{{ $selectedAppId }}">
-                <button class="btn btn-outline-secondary">Resync Pages</button>
-            </form>
-            @endif
-        </div>
+    <div>
+        <h1 class="h3 mb-1">Facebook Settings</h1>
+        <p class="text-muted small mb-0">Connect your Facebook account, manage synced pages, and review app configurations.</p>
+    </div>
+    <div class="d-flex gap-2">
+        @if(auth()->user()?->isAdmin())
+            <a href="{{ route('admin.facebook.apps.index') }}" class="btn btn-outline-primary">
+                ⚙️ Manage Facebook Apps
+            </a>
+        @endif
     </div>
 </div>
+
+@if($apps->isNotEmpty())
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-5">
+                <form method="GET" action="{{ route('admin.facebook.settings') }}" class="d-flex align-items-center gap-2">
+                    <label class="form-label mb-0 fw-semibold text-nowrap small text-muted">Active App:</label>
+                    <select name="app_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        @foreach($apps as $appOption)
+                            <option value="{{ $appOption->id }}" @selected($appOption->id == $selectedAppId)>
+                                {{ $appOption->name }} ({{ $appOption->app_id }}) @if($appOption->is_default) — Default @endif
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
+            </div>
+            <div class="col-md-7 text-md-end">
+                <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+                    @if($selectedApp && auth()->user()?->isAdmin())
+                        <a href="{{ route('admin.facebook.apps.edit', $selectedApp) }}" class="btn btn-sm btn-outline-secondary">
+                            Edit App Configuration
+                        </a>
+                    @endif
+                    <a href="{{ route('admin.facebook.connect', ['app_id' => $selectedAppId]) }}" class="btn btn-sm btn-primary">
+                        {{ $account ? 'Reconnect Facebook' : 'Connect Facebook' }}
+                    </a>
+
+                    @if($account)
+                    <form method="POST" action="{{ route('admin.facebook.refresh-token') }}" class="d-inline">
+                        @csrf
+                        <input type="hidden" name="app_id" value="{{ $selectedAppId }}">
+                        <button class="btn btn-sm btn-outline-primary">Refresh Token</button>
+                    </form>
+                    <form method="POST" action="{{ route('admin.facebook.sync-pages') }}" class="d-inline">
+                        @csrf
+                        <input type="hidden" name="app_id" value="{{ $selectedAppId }}">
+                        <button class="btn btn-sm btn-outline-secondary">Resync Pages</button>
+                    </form>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        @if($selectedApp)
+        <hr class="my-3">
+        <div class="row g-2 small text-muted">
+            <div class="col-sm-6 col-lg-3">
+                <span class="fw-semibold text-dark">App ID:</span> <code>{{ $selectedApp->app_id }}</code>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <span class="fw-semibold text-dark">Config ID:</span> 
+                @if($selectedApp->config_id)
+                    <code>{{ $selectedApp->config_id }}</code>
+                @else
+                    <span class="text-muted">Standard</span>
+                @endif
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <span class="fw-semibold text-dark">Webhook:</span> 
+                @if($selectedApp->last_webhook_received_at)
+                    <span class="badge bg-success py-1">Active ({{ $selectedApp->last_webhook_received_at->diffForHumans() }})</span>
+                @else
+                    <span class="badge bg-secondary py-1">Awaiting events</span>
+                @endif
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <span class="fw-semibold text-dark">API Version:</span> <code>{{ $selectedApp->api_version ?: 'v20.0' }}</code>
+            </div>
+        </div>
+        @endif
+    </div>
+</div>
+@endif
 
 <div class="row g-3">
     <div class="col-12 col-lg-4">
@@ -43,7 +106,11 @@
                     @endif
                     <p class="mb-0 text-muted">Token expires: {{ optional($account->token_expires_at)->format('M d, Y H:i') ?? 'Unknown' }}</p>
                 @else
-                    <p class="mb-0"><span class="badge text-bg-danger">Not Connected</span></p>
+                    <p class="mb-2"><span class="badge text-bg-danger">Not Connected</span></p>
+                    <p class="text-muted small mb-3">Connect your Facebook account to synchronize pages and enable automatic publishing.</p>
+                    <a href="{{ route('admin.facebook.connect', ['app_id' => $selectedAppId]) }}" class="btn btn-sm btn-primary">
+                        Connect Facebook
+                    </a>
                 @endif
             </div>
         </div>

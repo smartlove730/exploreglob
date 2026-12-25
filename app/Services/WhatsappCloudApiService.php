@@ -209,14 +209,14 @@ class WhatsappCloudApiService
         $uploadUrl = $this->getBaseUrl($account->api_version) . "/{$sessionId}";
         
         $uploadResponse = Http::withToken($account->access_token)
-            ->withHeaders(['Authorization' => 'OAuth ' . $account->access_token])
-            ->send('POST', $uploadUrl, [
-                'headers' => ['file_offset' => '0'],
-                'body' => $fileData
-            ]);
+            ->withHeaders([
+                'file_offset' => '0'
+            ])
+            ->withBody($fileData, 'application/octet-stream')
+            ->post($uploadUrl);
 
         if ($uploadResponse->failed()) {
-            throw new Exception("Failed to upload file data: " . $uploadResponse->json('error.message', 'Unknown error'));
+            throw new Exception("Failed to upload file data: " . $uploadResponse->body());
         }
 
         $handle = $uploadResponse->json('h');
@@ -230,6 +230,59 @@ class WhatsappCloudApiService
     /**
      * Get media URL from WhatsApp Cloud API
      */
+        /**
+     * Upload media to WhatsApp for a template example using the /media endpoint
+     */
+    public function uploadTemplateMedia(WhatsappAccount $account, string $filePath, string $mimeType): string
+    {
+        $appId = config('services.whatsapp.app_id', config('services.facebook.app_id'));
+        if (!$appId) {
+            throw new Exception("WhatsApp App ID is not configured. It is required for uploading template media.");
+        }
+
+        $fileSize = filesize($filePath);
+        $fileName = basename($filePath);
+
+        // Step 1: Create upload session
+        $sessionUrl = $this->getBaseUrl($account->api_version) . "/{$appId}/uploads";
+        $sessionResponse = Http::withToken($account->access_token)->post($sessionUrl, [
+            'file_length' => $fileSize,
+            'file_type' => $mimeType,
+            'file_name' => $fileName,
+        ]);
+
+        if ($sessionResponse->failed()) {
+            throw new Exception("Failed to create upload session: " . $sessionResponse->json('error.message', 'Unknown error'));
+        }
+
+        $sessionId = $sessionResponse->json('id');
+        if (!$sessionId) {
+            throw new Exception("No upload session ID returned.");
+        }
+
+        // Step 2: Upload the file data
+        $fileData = file_get_contents($filePath);
+        $uploadUrl = $this->getBaseUrl($account->api_version) . "/{$sessionId}";
+        
+        $uploadResponse = Http::withToken($account->access_token)
+            ->withHeaders([
+                'file_offset' => '0'
+            ])
+            ->withBody($fileData, 'application/octet-stream')
+            ->post($uploadUrl);
+
+        if ($uploadResponse->failed()) {
+            throw new Exception("Failed to upload file data: " . $uploadResponse->body());
+        }
+
+        $handle = $uploadResponse->json('h');
+        if (!$handle) {
+            throw new Exception("No file handle returned.");
+        }
+
+        return $handle;
+    }
+
     public function getMediaUrl(WhatsappAccount $account, string $mediaId): ?string
     {
         try {

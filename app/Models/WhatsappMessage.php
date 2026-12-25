@@ -17,12 +17,17 @@ class WhatsappMessage extends Model
         'status',
         'whatsapp_message_id',
         'error_message',
+        'is_auto_reply',
         'media_url',
         'media_mime_type',
         'media_filename',
         'media_caption',
         'reaction_emoji',
         'reaction_whatsapp_message_id',
+    ];
+
+    protected $casts = [
+        'is_auto_reply' => 'boolean',
     ];
 
     public function conversation(): BelongsTo

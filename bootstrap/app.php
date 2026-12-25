@@ -29,6 +29,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         $middleware->validateCsrfTokens(except: [
             '/whatsapp/message/recieved',
+            '/facebook/webhook',
+            '/webhook/facebook',
+            'facebook/webhook*',
+            'webhook/facebook*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -146,6 +146,18 @@ class WhatsappContactController extends Controller
         return redirect()->back()->with('success', 'Contact permanently deleted.');
     }
 
+    public function destroyAll(Request $request)
+    {
+        WhatsappContact::where('user_id', $request->user()->id)->delete();
+        return redirect()->back()->with('success', 'All contacts moved to trash.');
+    }
+
+    public function emptyTrash(Request $request)
+    {
+        WhatsappContact::onlyTrashed()->where('user_id', $request->user()->id)->forceDelete();
+        return redirect()->back()->with('success', 'Trash emptied successfully.');
+    }
+
     public function bulkAddGroups(Request $request)
     {
         $validated = $request->validate([
@@ -159,6 +171,65 @@ class WhatsappContactController extends Controller
         $group->contacts()->syncWithoutDetaching($validated['contact_ids']);
 
         return redirect()->back()->with('success', 'Contacts added to group successfully.');
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt|max:5120',
+            'group_id' => 'nullable|exists:whatsapp_groups,id',
+            'opted_in' => 'nullable|boolean'
+        ]);
+
+        $file = $request->file('file');
+        $handle = fopen($file->getRealPath(), 'r');
+        $header = fgetcsv($handle);
+        
+        $nameIndex = -1;
+        $phoneIndex = -1;
+
+        if ($header) {
+            foreach ($header as $index => $col) {
+                if (stripos($col, 'name') !== false) {
+                    $nameIndex = $index;
+                }
+                if (stripos($col, 'phone') !== false || stripos($col, 'number') !== false) {
+                    $phoneIndex = $index;
+                }
+            }
+        }
+
+        if ($phoneIndex === -1) {
+            return redirect()->back()->with('error', 'CSV file must contain a Phone Number column.');
+        }
+
+        $imported = 0;
+        $optedIn = $request->has('opted_in');
+
+        while (($row = fgetcsv($handle)) !== false) {
+            if (!isset($row[$phoneIndex]) || empty(trim($row[$phoneIndex]))) {
+                continue;
+            }
+
+            $phone = trim($row[$phoneIndex]);
+            // Format phone number, optional, based on requirements
+            $name = $nameIndex !== -1 && isset($row[$nameIndex]) ? trim($row[$nameIndex]) : null;
+
+            $contact = WhatsappContact::updateOrCreate(
+                ['user_id' => $request->user()->id, 'phone_number' => $phone],
+                ['name' => $name, 'opted_in' => $optedIn]
+            );
+
+            if ($request->filled('group_id')) {
+                $contact->groups()->syncWithoutDetaching([$request->group_id]);
+            }
+
+            $imported++;
+        }
+
+        fclose($handle);
+
+        return redirect()->back()->with('success', "$imported contacts imported successfully.");
     }
 
     public function downloadSample()

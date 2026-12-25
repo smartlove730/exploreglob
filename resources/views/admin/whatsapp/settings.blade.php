@@ -193,7 +193,7 @@
                         <div class="col-md-6">
                             <label class="form-label fw-semibold">Welcome Message</label>
                             <textarea class="form-control" name="welcome_message" rows="4">{{ old('welcome_message', $settings->welcome_message) }}</textarea>
-                            <div class="form-text">Sent immediately when a customer messages you for the first time or after 24 hours of inactivity.</div>
+                            <div class="form-text">Sent immediately when a customer messages you for the first time or after 24 hours of inactivity. Supports: <code>@{{name}}</code> <code>@{{first_name}}</code> <code>@{{phone}}</code> <code>@{{business_name}}</code></div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold">Away Message</label>
@@ -204,12 +204,82 @@
                     
                     <div class="mb-4 w-25">
                         <label class="form-label fw-semibold">Auto-Reply Delay (Seconds)</label>
-                        <input type="number" name="auto_reply_delay_seconds" class="form-control" value="{{ old('auto_reply_delay_seconds', $settings->auto_reply_delay_seconds) ?? 2 }}" min="0" max="60">
-                        <div class="form-text">Add a slight delay to make replies seem more natural.</div>
+                        <input type="number" name="auto_reply_delay_seconds" class="form-control" value="{{ old('auto_reply_delay_seconds', $settings->auto_reply_delay_seconds) ?? 2 }}" min="0" max="10">
+                        <div class="form-text">Add a slight delay to make replies seem more natural (max 10s).</div>
                     </div>
                     
-                    <div class="mt-4">
-                        <button type="submit" class="btn btn-primary px-4">Save Configuration</button>
+                    <!-- Business Hours Configuration -->
+                    <hr class="my-4">
+                    <h5 class="mb-3">Business Hours</h5>
+                    <p class="text-muted small mb-3">Configure your working hours. Away messages will be sent outside these hours. Leave empty to treat all hours as business hours.</p>
+                    
+                    @php
+                        $hours = is_array($settings->business_hours) ? $settings->business_hours : [];
+                        $days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+                        $timezone = $hours['timezone'] ?? 'Asia/Kolkata';
+                    @endphp
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Timezone</label>
+                            <select name="business_hours[timezone]" class="form-select">
+                                @foreach(['Asia/Kolkata', 'UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Paris', 'Asia/Dubai', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'] as $tz)
+                                    <option value="{{ $tz }}" {{ $timezone === $tz ? 'selected' : '' }}>{{ $tz }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th width="15%">Day</th>
+                                    <th width="15%">Status</th>
+                                    <th width="20%">Open</th>
+                                    <th width="20%">Close</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($days as $day)
+                                @php
+                                    $dayConfig = $hours[$day] ?? [];
+                                    $isClosed = $dayConfig['closed'] ?? false;
+                                    $openTime = $dayConfig['open'] ?? '09:00';
+                                    $closeTime = $dayConfig['close'] ?? '18:00';
+                                @endphp
+                                <tr>
+                                    <td class="fw-medium">{{ ucfirst($day) }}</td>
+                                    <td>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input business-hours-toggle" type="checkbox" name="business_hours[{{ $day }}][closed]" value="1" id="bh_{{ $day }}" {{ $isClosed ? 'checked' : '' }} data-day="{{ $day }}">
+                                            <label class="form-check-label small" for="bh_{{ $day }}">
+                                                <span class="bh-status-{{ $day }}">{{ $isClosed ? 'Closed' : 'Open' }}</span>
+                                            </label>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <input type="time" name="business_hours[{{ $day }}][open]" class="form-control form-control-sm bh-time-{{ $day }}" value="{{ $openTime }}" {{ $isClosed ? 'disabled' : '' }}>
+                                    </td>
+                                    <td>
+                                        <input type="time" name="business_hours[{{ $day }}][close]" class="form-control form-control-sm bh-time-{{ $day }}" value="{{ $closeTime }}" {{ $isClosed ? 'disabled' : '' }}>
+                                    </td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <hr class="my-4">
+                    
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary px-4">Save Configuration</button>
+                            <a href="{{ route('admin.whatsapp.auto-reply.index') }}" class="btn btn-outline-primary">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                                Manage Keyword Rules
+                            </a>
+                        </div>
                     </div>
                 </div>
                 
@@ -241,3 +311,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.querySelectorAll('.business-hours-toggle').forEach(function(toggle) {
+    toggle.addEventListener('change', function() {
+        const day = this.dataset.day;
+        const isClosed = this.checked;
+        const statusLabel = document.querySelector('.bh-status-' + day);
+        const timeInputs = document.querySelectorAll('.bh-time-' + day);
+        
+        statusLabel.textContent = isClosed ? 'Closed' : 'Open';
+        timeInputs.forEach(function(input) {
+            input.disabled = isClosed;
+        });
+    });
+});
+</script>
+@endpush

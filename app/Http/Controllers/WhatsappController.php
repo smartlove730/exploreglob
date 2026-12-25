@@ -11,6 +11,7 @@ use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
 use App\Events\WhatsappMessageReceived;
 use App\Services\WhatsappCloudApiService;
+use App\Services\WhatsappAutoReplyService;
 
 class WhatsappController extends Controller
 {
@@ -20,16 +21,39 @@ class WhatsappController extends Controller
     {
         Log::info('WhatsApp Webhook Verification hit (GET)', $request->all());
         
-        $mode = $request->query('hub_mode');
-        $token = $request->query('hub_verify_token');
-        $challenge = $request->query('hub_challenge');
+        $mode = $request->query('hub_mode') ?: $request->query('hub.mode');
+        $token = $request->query('hub_verify_token') ?: $request->query('hub.verify_token');
+        $challenge = $request->query('hub_challenge') ?: $request->query('hub.challenge');
         
         if ($mode && $token) {
-            if ($mode === 'subscribe' && $token === $this->verifyToken) {
+            $validTokens = [$this->verifyToken];
+
+            if ($configToken = config('services.facebook.webhook_verify_token')) {
+                $validTokens[] = $configToken;
+            }
+
+            try {
+                $appTokens = \App\Models\FacebookApp::where('is_active', true)
+                    ->whereNotNull('webhook_verify_token')
+                    ->pluck('webhook_verify_token')
+                    ->all();
+                $validTokens = array_merge($validTokens, $appTokens);
+
+                $waTokens = WhatsappAccount::whereNotNull('webhook_verify_token')
+                    ->pluck('webhook_verify_token')
+                    ->all();
+                $validTokens = array_merge($validTokens, $waTokens);
+            } catch (\Throwable) {
+                // Table might not exist or be accessible
+            }
+
+            $validTokens = array_values(array_filter(array_unique($validTokens)));
+
+            if ($mode === 'subscribe' && in_array($token, $validTokens, true)) {
                 Log::info('WEBHOOK_VERIFIED');
                 return response($challenge, 200);
             } else {
-                Log::warning('WEBHOOK_VERIFICATION_FAILED', ['expected' => $this->verifyToken, 'received' => $token]);
+                Log::warning('WEBHOOK_VERIFICATION_FAILED', ['expected' => $validTokens, 'received' => $token]);
                 return response('Forbidden', 403);
             }
         }
@@ -59,9 +83,42 @@ class WhatsappController extends Controller
                 $event = $value['event'] ?? null;
                 
                 if ($templateName && $language && $event) {
-                    \App\Models\WhatsappTemplate::where('name', $templateName)
+                    $templates = \App\Models\WhatsappTemplate::with('account')->where('name', $templateName)
                         ->where('language', $language)
-                        ->update(['status' => strtolower($event)]);
+                        ->get();
+                        
+                    foreach ($templates as $template) {
+                        $template->status = strtolower($event);
+                        
+                        if (strtolower($event) === 'approved') {
+                            $account = $template->account;
+                            if ($account && $account->business_account_id && $account->access_token) {
+                                try {
+                                    $response = \Illuminate\Support\Facades\Http::withToken($account->access_token)
+                                        ->get("https://graph.facebook.com/{$account->api_version}/{$account->business_account_id}/message_templates", [
+                                            'name' => $templateName
+                                        ]);
+                                    if ($response->successful()) {
+                                        $data = $response->json();
+                                        if (isset($data['data'])) {
+                                            foreach ($data['data'] as $metaTemplate) {
+                                                if ($metaTemplate['name'] === $templateName && $metaTemplate['language'] === $language) {
+                                                    if (isset($metaTemplate['category'])) {
+                                                        $template->category = $metaTemplate['category'];
+                                                    }
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (\Exception $e) {
+                                    \Illuminate\Support\Facades\Log::error("Failed to sync template category for webhook {$templateName}: " . $e->getMessage());
+                                }
+                            }
+                        }
+                        
+                        $template->save();
+                    }
                         
                     Log::info('Template status updated via webhook', ['name' => $templateName, 'status' => $event]);
                 }
@@ -76,7 +133,20 @@ class WhatsappController extends Controller
                 if (isset($value['messages'][0])) {
                     $message = $value['messages'][0];
                     $from = $message['from'] ?? null;
+                    
+                    $msgType = $message['type'] ?? 'text';
                     $msgBody = $message['text']['body'] ?? '';
+                    
+                    if ($msgType === 'interactive') {
+                        if (isset($message['interactive']['button_reply']['title'])) {
+                            $msgBody = $message['interactive']['button_reply']['title'];
+                        } elseif (isset($message['interactive']['list_reply']['title'])) {
+                            $msgBody = $message['interactive']['list_reply']['title'];
+                        }
+                    } elseif ($msgType === 'button' && isset($message['button']['text'])) {
+                        $msgBody = $message['button']['text'];
+                    }
+                    
                     $messageId = $message['id'];
                     
                     // Get contact profile name if available
@@ -221,6 +291,18 @@ class WhatsappController extends Controller
                         if (class_exists(\App\Events\WhatsappMessageReceived::class)) {
                             broadcast(new \App\Events\WhatsappMessageReceived($dbMessage))->toOthers();
                         }
+                        
+                        // Process auto-reply for this inbound message
+                        try {
+                            app(WhatsappAutoReplyService::class)->processIncomingMessage(
+                                $account, $contact, $conversation, $dbMessage
+                            );
+                        } catch (\Exception $e) {
+                            Log::error('Auto-reply processing failed: ' . $e->getMessage(), [
+                                'contact_id' => $contact->id,
+                                'message_id' => $dbMessage->id,
+                            ]);
+                        }
                     } else {
                         Log::warning('Received WhatsApp message for unknown phone_number_id', ['phone_number_id' => $phoneNumberId]);
                     }
@@ -247,13 +329,62 @@ class WhatsappController extends Controller
                         $updateData['error_message'] = $errorMsg;
                     }
                     
+                    $dbMessage = \App\Models\WhatsappMessage::with(['conversation.phoneNumber.account.user', 'template'])->where('whatsapp_message_id', $messageId)->first();
+                    
+                    if ($dbMessage && !$dbMessage->is_billed && $status === 'sent') {
+                        $cost = 0;
+                        if ($dbMessage->template) {
+                            $category = strtoupper($dbMessage->template->category);
+                            if ($category === 'MARKETING') {
+                                $cost = 0.97;
+                            } elseif (in_array($category, ['UTILITY', 'AUTHENTICATION'])) {
+                                $cost = 0.17;
+                            }
+                        }
+                        
+                        if ($cost > 0) {
+                            $user = $dbMessage->conversation->phoneNumber->account->user ?? null;
+                            if ($user) {
+                                $user->wallet_balance -= $cost;
+                                $user->save();
+                                
+                                \App\Models\WalletTransaction::create([
+                                    'user_id' => $user->id,
+                                    'amount' => $cost,
+                                    'type' => 'debit',
+                                    'description' => "Charge for WhatsApp {$dbMessage->template->category} message",
+                                    'reference_type' => get_class($dbMessage),
+                                    'reference_id' => $dbMessage->id,
+                                ]);
+                                
+                                $updateData['is_billed'] = true;
+                                $updateData['charged_amount'] = $cost;
+                            }
+                        }
+                    }
+
                     \App\Models\WhatsappMessage::where('whatsapp_message_id', $messageId)->update($updateData);
                     
                     Log::info('Message status updated', ['id' => $messageId, 'status' => $status]);
                     
-                    $dbMessage = \App\Models\WhatsappMessage::where('whatsapp_message_id', $messageId)->first();
+                    $dbMessage = $dbMessage ? $dbMessage->fresh() : \App\Models\WhatsappMessage::with('conversation')->where('whatsapp_message_id', $messageId)->first();
+                    
                     if ($dbMessage && class_exists(\App\Events\WhatsappMessageReceived::class)) {
                         broadcast(new \App\Events\WhatsappMessageReceived($dbMessage))->toOthers();
+                    }
+
+                    if ($dbMessage && $status === 'failed' && $dbMessage->whatsapp_campaign_id) {
+                        $errorMsg = $updateData['error_message'] ?? '';
+                        if (stripos($errorMsg, 'undeliverable') !== false || (isset($error['code']) && $error['code'] == 131026)) {
+                            $contactId = $dbMessage->conversation->whatsapp_contact_id ?? null;
+                            if ($contactId) {
+                                $contactToDel = \App\Models\WhatsappContact::find($contactId);
+                                if ($contactToDel) {
+                                    Log::info('Webhook: Contact soft deleted due to undeliverable campaign message', ['contact_id' => $contactToDel->id]);
+                                    $contactToDel->delete();
+                                }
+                            }
+                        }
                     }
                 }
             }

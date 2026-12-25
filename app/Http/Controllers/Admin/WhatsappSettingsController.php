@@ -31,7 +31,8 @@ class WhatsappSettingsController extends Controller
             'auto_reply_enabled' => 'nullable|boolean',
             'welcome_message' => 'nullable|string',
             'away_message' => 'nullable|string',
-            'auto_reply_delay_seconds' => 'nullable|integer|min:0|max:60',
+            'auto_reply_delay_seconds' => 'nullable|integer|min:0|max:10',
+            'business_hours' => 'nullable|array',
             
             'notify_email_enabled' => 'nullable|boolean',
             'notify_email_address' => 'nullable|email|max:255',
@@ -42,6 +43,20 @@ class WhatsappSettingsController extends Controller
         $data['auto_reply_enabled'] = $request->has('auto_reply_enabled');
         $data['notify_email_enabled'] = $request->has('notify_email_enabled');
         $data['notify_events'] = $request->input('notify_events', []);
+        
+        // Process business hours - convert checkbox 'closed' values to proper booleans
+        if ($request->has('business_hours')) {
+            $businessHours = $request->input('business_hours', []);
+            $days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+            foreach ($days as $day) {
+                if (isset($businessHours[$day])) {
+                    $businessHours[$day]['closed'] = isset($businessHours[$day]['closed']);
+                } else {
+                    $businessHours[$day] = ['closed' => false, 'open' => '09:00', 'close' => '18:00'];
+                }
+            }
+            $data['business_hours'] = $businessHours;
+        }
 
         $account = Auth::user()->whatsappAccount;
         

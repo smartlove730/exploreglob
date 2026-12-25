@@ -52,4 +52,14 @@ class WhatsappAccount extends Model
     {
         return $this->hasMany(WhatsappTemplate::class);
     }
+
+    public function autoReplyRules(): HasMany
+    {
+        return $this->hasMany(WhatsappAutoReplyRule::class);
+    }
+
+    public function autoReplyLogs(): HasMany
+    {
+        return $this->hasMany(WhatsappAutoReplyLog::class);
+    }
 }

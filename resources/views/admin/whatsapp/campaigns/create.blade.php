@@ -92,15 +92,20 @@
                     </div>
 
                     <div class="mb-4">
+                        <div class="form-check border p-3 rounded mb-3 bg-white">
+                            <input class="form-check-input" type="checkbox" id="send_to_all_contacts" name="send_to_all_contacts" value="1">
+                            <label class="form-check-label fw-bold text-danger" for="send_to_all_contacts">
+                                Send to ALL Contacts in your database (Overrides individual selections)
+                            </label>
+                        </div>
+
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <label class="form-label fw-semibold mb-0">Select Individual Contacts</label>
                             <div>
-                                <a href="#" class="text-primary small text-decoration-none me-2" id="selectAllContacts">Select All</a>
-                                <a href="#" class="text-secondary small text-decoration-none" id="deselectAllContacts">Clear</a>
+                                <a href="#" class="text-secondary small text-decoration-none" id="deselectAllContacts">Clear Selection</a>
                             </div>
                         </div>
-                        <select class="form-select select2" id="contact_ids" name="contact_ids[]" multiple>
-                            <option value="all" class="fw-bold text-primary">-- Select All Contacts --</option>
+                        <select class="form-select select2" id="contact_ids" name="contact_ids[]" multiple data-placeholder="Search and select individual contacts...">
                             @foreach($contacts as $contact)
                                 <option value="{{ $contact->id }}">{{ $contact->name ?: $contact->phone_number }} ({{ $contact->phone_number }})</option>
                             @endforeach
@@ -116,10 +121,35 @@
                         </select>
                     </div>
 
+                    <div class="mb-4 p-3 bg-light rounded border">
+                        <h6 class="fw-bold mb-3">Dynamic Conditions</h6>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="exclude_template_checkbox" name="exclude_template_checkbox">
+                            <label class="form-check-label fw-medium" for="exclude_template_checkbox">
+                                Exclude contacts who already received a specific template
+                            </label>
+                        </div>
+                        <div class="mt-3" id="exclude_template_container" style="display: none;">
+                            <label class="form-label small text-muted">Select Template</label>
+                            <select class="form-select select2" id="exclude_template_id" name="exclude_template_id">
+                                <option value="">Select template to exclude...</option>
+                                @foreach($templates as $template)
+                                    <option value="{{ $template->id }}">{{ $template->name }} ({{ $template->language }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
                     <div class="mb-4">
                         <label class="form-label fw-semibold">Schedule (Optional)</label>
                         <input type="datetime-local" class="form-control" id="schedule_at" name="schedule_at">
                         <small class="text-muted">Leave blank to send immediately.</small>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">Custom Daily Limit (Optional)</label>
+                        <input type="number" min="1" class="form-control" id="custom_daily_limit" name="custom_daily_limit" placeholder="e.g. 500">
+                        <small class="text-muted">Set a custom maximum number of messages to send per day. If left blank, the campaign will use the limit assigned by Meta.</small>
                     </div>
 
                     <div class="d-flex gap-2 mt-4">
@@ -171,6 +201,15 @@
             placeholder: "Select options..."
         });
 
+        $('#exclude_template_checkbox').on('change', function() {
+            if ($(this).is(':checked')) {
+                $('#exclude_template_container').slideDown();
+            } else {
+                $('#exclude_template_container').slideUp();
+                $('#exclude_template_id').val('').trigger('change');
+            }
+        });
+
         $('#template_id').on('change', function() {
             const templateId = $(this).val();
             if (!templateId) {
@@ -204,16 +243,9 @@
             $('#' + inputId).val(val).trigger('input');
         });
 
-        $('#selectAllContacts').on('click', function(e) {
-            e.preventDefault();
-            $('#contact_ids > option').prop('selected', true);
-            $('#contact_ids').trigger('change');
-        });
-
         $('#deselectAllContacts').on('click', function(e) {
             e.preventDefault();
-            $('#contact_ids > option').prop('selected', false);
-            $('#contact_ids').trigger('change');
+            $('#contact_ids').val(null).trigger('change');
         });
 
         $('#btnSendNow').on('click', function() {
@@ -229,6 +261,13 @@
             }
             submitCampaign();
         });
+
+        // Preselect template if provided in URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const templateIdParam = urlParams.get('template_id');
+        if (templateIdParam) {
+            $('#template_id').val(templateIdParam).trigger('change');
+        }
     });
 
     function renderVariables(template) {
@@ -327,7 +366,14 @@
     }
 
     function submitCampaign() {
+        const form = document.getElementById('campaignForm');
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+
         let formData = $('#campaignForm').serialize();
+        $('#btnSendNow, #btnSchedule').prop('disabled', true);
 
         $.ajax({
             url: "{{ route('admin.whatsapp.campaigns.store') }}",
@@ -340,7 +386,17 @@
                 }
             },
             error: function(xhr) {
-                let err = xhr.responseJSON?.error || 'An error occurred';
+                $('#btnSendNow, #btnSchedule').prop('disabled', false);
+                let err = 'An error occurred';
+                if (xhr.responseJSON) {
+                    if (xhr.responseJSON.errors) {
+                        err = Object.values(xhr.responseJSON.errors).flat().join('\n');
+                    } else if (xhr.responseJSON.error) {
+                        err = xhr.responseJSON.error;
+                    } else if (xhr.responseJSON.message) {
+                        err = xhr.responseJSON.message;
+                    }
+                }
                 alert(err);
             }
         });

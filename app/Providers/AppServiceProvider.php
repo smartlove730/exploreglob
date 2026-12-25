@@ -41,6 +41,9 @@ class AppServiceProvider extends ServiceProvider
             if (Schema::hasTable('mail_settings')) {
                 app(DynamicMailConfigService::class)->apply();
             }
+            if (Schema::hasTable('facebook_apps')) {
+                app(\App\Services\DynamicFacebookConfigService::class)->apply();
+            }
         } catch (\Throwable) {
             // Database may not be migrated yet during install, tests, or artisan bootstrap.
         }

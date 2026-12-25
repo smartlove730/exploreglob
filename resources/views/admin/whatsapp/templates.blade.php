@@ -59,10 +59,16 @@
         <h1 class="h3 mb-1 fw-bold text-dark">Message Templates</h1>
         <p class="text-muted mb-0">Create, manage, and submit WhatsApp message templates for approval.</p>
     </div>
-    <a href="{{ route('admin.whatsapp.templates.create') }}" class="btn wa-btn fw-medium d-flex align-items-center gap-2 text-decoration-none">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        New Template
-    </a>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary fw-medium d-flex align-items-center gap-2" onclick="syncTemplates()" id="syncTemplatesBtn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.92-10.27l-3.46-3.46"></path></svg>
+            Sync
+        </button>
+        <a href="{{ route('admin.whatsapp.templates.create') }}" class="btn wa-btn fw-medium d-flex align-items-center gap-2 text-decoration-none">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            New Template
+        </a>
+    </div>
 </div>
 
 <!-- Stats Row -->
@@ -159,9 +165,9 @@
                 </div>
                 <div class="snippet-preview flex-grow-1 mb-4">{{ Str::limit($template->body, 150) }}</div>
                 <div class="d-flex gap-2 mt-auto">
-                    <button type="button" class="btn btn-light btn-sm text-primary flex-grow-1 fw-medium" onclick="openSendModal({{ $template->id }}, '{{ addslashes($template->name) }}', this.getAttribute('data-body'))" data-body="{{ $template->body }}">
+                    <a href="{{ route('admin.whatsapp.campaigns.create', ['template_id' => $template->id]) }}" class="btn btn-light btn-sm text-primary flex-grow-1 fw-medium">
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> Send
-                    </button>
+                    </a>
                     <button type="button" class="btn btn-light btn-sm text-danger flex-grow-1 fw-medium" onclick="deleteTemplate({{ $template->id }}, '{{ $template->name }}')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Delete</button>
                 </div>
             </div>
@@ -216,9 +222,9 @@
                             <div class="text-muted small text-truncate" style="max-width: 200px;" title="{{ $template->body }}">{{ $template->body }}</div>
                         </td>
                         <td class="text-end pe-4">
-                            <button type="button" class="btn btn-light btn-sm text-primary me-1" onclick="openSendModal({{ $template->id }}, '{{ addslashes($template->name) }}', this.getAttribute('data-body'))" data-body="{{ $template->body }}" title="Send Template">
+                            <a href="{{ route('admin.whatsapp.campaigns.create', ['template_id' => $template->id]) }}" class="btn btn-light btn-sm text-primary me-1" title="Send Template">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                            </button>
+                            </a>
                             <button type="button" class="btn btn-light btn-sm text-danger" onclick="deleteTemplate({{ $template->id }}, '{{ $template->name }}')" title="Delete">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                             </button>
@@ -302,7 +308,37 @@
 
 @push('scripts')
 <script>
+    function syncTemplates() {
+        const btn = document.getElementById('syncTemplatesBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Syncing...';
+        btn.disabled = true;
 
+        fetch('{{ route('admin.whatsapp.templates.sync') }}', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                window.location.reload();
+            } else {
+                alert('Error: ' + (data.error || 'Failed to sync templates.'));
+            }
+        })
+        .catch(error => {
+            alert('An error occurred while syncing templates.');
+            console.error(error);
+        })
+        .finally(() => {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        });
+    }
 
     function deleteTemplate(id, name) {
         if (confirm(`Are you sure you want to delete the template "${name}"? This action cannot be undone and it will be permanently deleted from both the database and Meta API.`)) {

@@ -158,49 +158,93 @@ class WhatsappTemplateController extends Controller
         
         $components = [];
         
-        if (!empty($validated['header_type']) && $validated['header_type'] !== 'none') {
-            $headerComponent = [
-                'type' => 'HEADER',
-                'format' => strtoupper($validated['header_type']),
+        if ($validated['category'] === 'AUTHENTICATION') {
+            // Authentication templates have strict formatting requirements by Meta
+            // and do not allow custom text, headers, or generic buttons.
+            $components = [
+                [
+                    'type' => 'BODY',
+                    'add_security_recommendation' => true,
+                ],
+                [
+                    'type' => 'FOOTER',
+                    'code_expiration_minutes' => 5,
+                ],
+                [
+                    'type' => 'BUTTONS',
+                    'buttons' => [
+                        [
+                            'type' => 'OTP',
+                            'otp_type' => 'COPY_CODE',
+                            'text' => 'Copy code'
+                        ]
+                    ]
+                ]
             ];
             
-            if ($validated['header_type'] === 'text' && !empty($validated['header_content'])) {
-                $headerComponent['text'] = $validated['header_content'];
-                if (preg_match_all('/\{\{(\d+)\}\}/', $validated['header_content'], $headerMatches)) {
-                    $headerComponent['example'] = [
-                        'header_text' => array_fill(0, count($headerMatches[1]), 'Sample')
-                    ];
+            // To ensure the system correctly expects 1 variable (the OTP) when sending,
+            // we override the body input with the standard OTP variable.
+            $validated['body'] = 'Your authentication code is {{1}}.';
+        } else {
+            if (!empty($validated['header_type']) && $validated['header_type'] !== 'none') {
+                $headerComponent = [
+                    'type' => 'HEADER',
+                    'format' => strtoupper($validated['header_type']),
+                ];
+                
+                if ($validated['header_type'] === 'text' && !empty($validated['header_content'])) {
+                    $headerComponent['text'] = $validated['header_content'];
+                    if (preg_match_all('/\{\{(\d+)\}\}/', $validated['header_content'], $headerMatches)) {
+                        $headerComponent['example'] = [
+                            'header_text' => array_fill(0, count($headerMatches[1]), 'Sample')
+                        ];
+                    }
+                } elseif (in_array($validated['header_type'], ['image', 'video', 'document'])) {
+                    if ($request->hasFile('header_media')) {
+                        $file = $request->file('header_media');
+                        $waService = app(\App\Services\WhatsappCloudApiService::class);
+                        try {
+                            $handle = $waService->uploadTemplateMedia($account, $file->getPathname(), $file->getMimeType());
+                            $headerComponent['example'] = [
+                                'header_handle' => [$handle]
+                            ];
+                        } catch (\Exception $e) {
+                            return response()->json(['success' => false, 'error' => 'Failed to upload sample media: ' . $e->getMessage()], 400);
+                        }
+                    } else {
+                        return response()->json(['success' => false, 'error' => 'A sample media file is required for media headers.'], 400);
+                    }
                 }
+                
+                $components[] = $headerComponent;
             }
             
-            $components[] = $headerComponent;
-        }
-        
-        $bodyComponent = [
-            'type' => 'BODY',
-            'text' => $validated['body'],
-        ];
-        
-        if (preg_match_all('/\{\{(\d+)\}\}/', $validated['body'], $bodyMatches)) {
-            $bodyComponent['example'] = [
-                'body_text' => [array_fill(0, count($bodyMatches[1]), 'Sample')]
+            $bodyComponent = [
+                'type' => 'BODY',
+                'text' => $validated['body'],
             ];
-        }
-        
-        $components[] = $bodyComponent;
-        
-        if (!empty($validated['footer'])) {
-            $components[] = [
-                'type' => 'FOOTER',
-                'text' => $validated['footer']
-            ];
-        }
-        
-        if (!empty($validated['buttons'])) {
-            $components[] = [
-                'type' => 'BUTTONS',
-                'buttons' => $validated['buttons']
-            ];
+            
+            if (preg_match_all('/\{\{(\d+)\}\}/', $validated['body'], $bodyMatches)) {
+                $bodyComponent['example'] = [
+                    'body_text' => [array_fill(0, count($bodyMatches[1]), 'Sample')]
+                ];
+            }
+            
+            $components[] = $bodyComponent;
+            
+            if (!empty($validated['footer'])) {
+                $components[] = [
+                    'type' => 'FOOTER',
+                    'text' => $validated['footer']
+                ];
+            }
+            
+            if (!empty($validated['buttons'])) {
+                $components[] = [
+                    'type' => 'BUTTONS',
+                    'buttons' => $validated['buttons']
+                ];
+            }
         }
         
         $payload = [
@@ -279,6 +323,66 @@ class WhatsappTemplateController extends Controller
             
         } catch (\Exception $e) {
             Log::error('Template deletion failed: ' . $e->getMessage());
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function sync()
+    {
+        $account = WhatsappAccount::where('user_id', auth()->id())->firstOrFail();
+        
+        if (!$account->business_account_id) {
+            return response()->json(['success' => false, 'error' => 'WhatsApp Business Account ID is missing.'], 400);
+        }
+
+        try {
+            $allTemplates = [];
+            $url = "https://graph.facebook.com/{$account->api_version}/{$account->business_account_id}/message_templates?limit=1000";
+            
+            while ($url) {
+                $response = Http::withToken($account->access_token)->get($url);
+                
+                if ($response->successful()) {
+                    $data = $response->json();
+                    if (isset($data['data'])) {
+                        $allTemplates = array_merge($allTemplates, $data['data']);
+                    }
+                    $url = $data['paging']['next'] ?? null;
+                } else {
+                    $errorMsg = $response->json()['error']['message'] ?? 'Failed to fetch templates from Meta API.';
+                    return response()->json(['success' => false, 'error' => $errorMsg], 400);
+                }
+            }
+            
+            $syncedCount = 0;
+            
+            foreach ($allTemplates as $metaTemplate) {
+                $localTemplate = WhatsappTemplate::where('whatsapp_account_id', $account->id)
+                    ->where('name', $metaTemplate['name'])
+                    ->where('language', $metaTemplate['language'])
+                    ->first();
+                    
+                if ($localTemplate) {
+                    $updateData = [];
+                    
+                    if (isset($metaTemplate['status'])) {
+                        $updateData['status'] = strtolower($metaTemplate['status']);
+                    }
+                    
+                    if (isset($metaTemplate['category'])) {
+                        $updateData['category'] = $metaTemplate['category'];
+                    }
+                    
+                    if (!empty($updateData)) {
+                        $localTemplate->update($updateData);
+                        $syncedCount++;
+                    }
+                }
+            }
+            
+            return response()->json(['success' => true, 'message' => "Successfully synced {$syncedCount} templates from Meta."]);
+        } catch (\Exception $e) {
+            Log::error('Template sync failed: ' . $e->getMessage());
             return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
     }

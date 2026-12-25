@@ -26,7 +26,7 @@ class WhatsappConversation extends Model
 
     public function contact(): BelongsTo
     {
-        return $this->belongsTo(WhatsappContact::class, 'whatsapp_contact_id');
+        return $this->belongsTo(WhatsappContact::class, 'whatsapp_contact_id')->withTrashed();
     }
 
     public function messages(): HasMany

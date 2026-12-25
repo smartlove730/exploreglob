@@ -32,22 +32,33 @@ class FacebookGraphService
     public function getOAuthRedirectUrl(FacebookApp $app): string
     {
         $credentials = $this->resolveAppCredentials($app);
+        $apiVersion = $app->api_version ?: $this->apiVersion;
 
-        $query = http_build_query([
+        $params = [
             'client_id' => $credentials['app_id'],
             'redirect_uri' => $credentials['redirect_uri'],
-            'scope' => implode(',', self::OAUTH_SCOPES),
             'auth_type' => 'rerequest',
-        ]);
+        ];
 
-        return "https://www.facebook.com/{$this->apiVersion}/dialog/oauth?{$query}";
+        if (!empty($app->config_id)) {
+            $params['config_id'] = $app->config_id;
+            $params['response_type'] = 'code';
+            $params['override_default_response_type'] = 'true';
+        } else {
+            $params['scope'] = implode(',', self::OAUTH_SCOPES);
+        }
+
+        $query = http_build_query($params);
+
+        return "https://www.facebook.com/{$apiVersion}/dialog/oauth?{$query}";
     }
 
     public function exchangeCodeForToken(FacebookApp $app, string $code): string
     {
         $credentials = $this->resolveAppCredentials($app);
+        $apiVersion = $app->api_version ?: $this->apiVersion;
 
-        $response = Http::get("https://graph.facebook.com/{$this->apiVersion}/oauth/access_token", [
+        $response = Http::get("https://graph.facebook.com/{$apiVersion}/oauth/access_token", [
             'client_id' => $credentials['app_id'],
             'client_secret' => $credentials['app_secret'],
             'redirect_uri' => $credentials['redirect_uri'],
@@ -64,8 +75,9 @@ class FacebookGraphService
     public function exchangeForLongLivedToken(FacebookApp $app, string $shortToken): array
     {
         $credentials = $this->resolveAppCredentials($app);
+        $apiVersion = $app->api_version ?: $this->apiVersion;
 
-        $response = Http::get("https://graph.facebook.com/{$this->apiVersion}/oauth/access_token", [
+        $response = Http::get("https://graph.facebook.com/{$apiVersion}/oauth/access_token", [
             'grant_type' => 'fb_exchange_token',
             'client_id' => $credentials['app_id'],
             'client_secret' => $credentials['app_secret'],
@@ -89,8 +101,9 @@ class FacebookGraphService
         }
 
         $credentials = $this->resolveAppCredentials($account->app);
+        $apiVersion = $account->app->api_version ?: $this->apiVersion;
 
-        $response = Http::get("https://graph.facebook.com/{$this->apiVersion}/oauth/access_token", [
+        $response = Http::get("https://graph.facebook.com/{$apiVersion}/oauth/access_token", [
             'grant_type' => 'fb_exchange_token',
             'client_id' => $credentials['app_id'],
             'client_secret' => $credentials['app_secret'],
@@ -163,7 +176,7 @@ class FacebookGraphService
         }
 
         return $this->uploadPhotoToPage($page, $imageUrl, [
-            'caption' => $message,
+            'message' => $message,
             'published' => 'true',
         ], 'Facebook posting API call failed.');
     }
@@ -226,7 +239,7 @@ class FacebookGraphService
 
         $imageBinary = $this->resolveImageBinary($imageUrl);
         if ($imageBinary === null) {
-            $this->throwRefreshException($response->json(), $fallbackError);
+            throw new RuntimeException("Facebook could not read the image, and the system could not download it from the provided URL. Ensure the image link is public and points directly to an image file (e.g. not a Google Drive viewer page).");
         }
 
         $binaryPayload = array_merge([
@@ -254,7 +267,10 @@ class FacebookGraphService
         foreach (array_unique($candidates) as $candidateUrl) {
             $imageResponse = Http::timeout(30)->get($candidateUrl);
             if ($imageResponse->ok() && $imageResponse->body() !== '') {
-                return $imageResponse->body();
+                $contentType = strtolower((string) $imageResponse->header('Content-Type'));
+                if (str_starts_with($contentType, 'image/')) {
+                    return $imageResponse->body();
+                }
             }
         }
 
@@ -296,9 +312,14 @@ class FacebookGraphService
     private function shouldRetryImageUploadAsBinary(?array $payload): bool
     {
         $errorCode = (int) data_get($payload, 'error.code', 0);
+        $errorSubcode = (int) data_get($payload, 'error.error_subcode', 0);
         $message = mb_strtolower((string) data_get($payload, 'error.message', ''));
 
-        return $errorCode === 324 || str_contains($message, 'invalid image') || str_contains($message, 'missing image file');
+        return $errorCode === 324 
+            || $errorCode === 100
+            || $errorSubcode === 1366046 
+            || str_contains($message, 'invalid image') 
+            || str_contains($message, 'missing image file');
     }
 
     public function upsertPages(FacebookAccount $account, array $pages): void
@@ -355,9 +376,9 @@ class FacebookGraphService
     private function resolveAppCredentials(FacebookApp $app): array
     {
         return [
-            'app_id' => (string) (config('services.facebook.app_id') ?: $app->app_id),
-            'app_secret' => (string) (config('services.facebook.app_secret') ?: $app->app_secret),
-            'redirect_uri' => (string) (config('services.facebook.redirect_uri') ?: $app->redirect_uri),
+            'app_id' => (string) ($app->app_id ?: config('services.facebook.app_id')),
+            'app_secret' => (string) ($app->app_secret ?: config('services.facebook.app_secret')),
+            'redirect_uri' => (string) ($app->redirect_uri ?: config('services.facebook.redirect_uri')),
         ];
     }
 }

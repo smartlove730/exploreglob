@@ -58,6 +58,7 @@ Route::prefix('app')
         Route::post('/billing/subscribe', [BillingController::class, 'startCheckout'])->middleware('throttle:billing-checkout')->name('billing.subscribe');
         Route::post('/billing/cancel', [BillingController::class, 'cancel'])->name('billing.cancel');
         Route::get('/settings', [\App\Http\Controllers\App\SettingsController::class, 'index'])->name('settings.index');
+        Route::put('/settings/profile', [\App\Http\Controllers\App\SettingsController::class, 'updateProfile'])->name('settings.profile');
         Route::put('/settings/password', [\App\Http\Controllers\App\SettingsController::class, 'updatePassword'])->name('settings.password');
         Route::get('/facebook/settings', [FacebookSettingsController::class, 'index'])->name('facebook.settings');
         Route::get('/facebook/connect', [FacebookSettingsController::class, 'redirectToFacebook'])->name('facebook.connect');
@@ -124,6 +125,8 @@ Route::middleware(['auth', 'role:customer,admin'])
         Route::delete('pages/{page}', [FacebookSettingsController::class, 'removePage'])->name('pages.destroy');
         Route::post('pages/{page}/activate', [FacebookSettingsController::class, 'activatePage'])->name('pages.activate');
 
+        Route::post('apps/{app}/set-default', [FacebookAppController::class, 'setDefault'])->name('apps.set-default');
+        Route::post('apps/{app}/test-webhook', [FacebookAppController::class, 'testWebhook'])->name('apps.test-webhook');
         Route::resource('apps', FacebookAppController::class)->except(['show']);
         Route::resource('google-drive-keys', DriveApiKeyController::class)->except(['show']);
         Route::resource('drive-folders', DriveFolderController::class)->except(['show']);
@@ -184,6 +187,7 @@ Route::middleware(['auth', 'role:customer,admin', 'subscription.active'])
         Route::post('automations/{automation}/queue-now', [AutomationConfigController::class, 'queueNow'])->name('queue-now');
         Route::delete('automations/queue-item/{queueItem}', [AutomationConfigController::class, 'deleteQueueItem'])->name('queue-item.delete');
         Route::post('automations/queue-item/{queueItem}/execute', [AutomationConfigController::class, 'executeQueueItemNow'])->name('queue-item.execute');
+        Route::post('automations/queue-item/{queueItem}/retry', [AutomationConfigController::class, 'retryQueueItem'])->name('queue-item.retry');
     });
 
 Route::middleware(['auth', 'admin'])
@@ -213,6 +217,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware(['auth', 'role:customer,admin'])->group(function () {
         Route::get('/', AdminDashboardController::class)->name('dashboard');
         Route::middleware('admin')->group(function () {
+            Route::get('subscriptions', [SaasManagementController::class, 'subscriptions'])->name('subscriptions');
+            Route::get('settings', [\App\Http\Controllers\App\SettingsController::class, 'index'])->name('settings');
             Route::get('mail-settings', [MailSettingsController::class, 'index'])->name('mail-settings.index');
             Route::put('mail-settings', [MailSettingsController::class, 'update'])->name('mail-settings.update');
             Route::post('mail-settings/test', [MailSettingsController::class, 'test'])->name('mail-settings.test');
@@ -254,6 +260,7 @@ Route::middleware(['auth', 'role:customer,admin'])
         Route::get('/templates', [\App\Http\Controllers\Admin\WhatsappTemplateController::class, 'index'])->name('templates');
         Route::get('/templates/create', [\App\Http\Controllers\Admin\WhatsappTemplateController::class, 'create'])->name('templates.create');
         Route::post('/templates', [\App\Http\Controllers\Admin\WhatsappTemplateController::class, 'store'])->name('templates.store');
+        Route::post('/templates/sync', [\App\Http\Controllers\Admin\WhatsappTemplateController::class, 'sync'])->name('templates.sync');
         Route::post('/templates/send', [\App\Http\Controllers\Admin\WhatsappTemplateController::class, 'send'])->name('templates.send');
         Route::get('/reports', [\App\Http\Controllers\Admin\WhatsappTemplateController::class, 'reports'])->name('reports');
         
@@ -261,16 +268,22 @@ Route::middleware(['auth', 'role:customer,admin'])
         Route::get('/campaigns/create', [\App\Http\Controllers\Admin\WhatsappCampaignController::class, 'create'])->name('campaigns.create');
         Route::post('/campaigns', [\App\Http\Controllers\Admin\WhatsappCampaignController::class, 'store'])->name('campaigns.store');
         Route::get('/campaigns/{campaign}/export', [\App\Http\Controllers\Admin\WhatsappCampaignController::class, 'export'])->name('campaigns.export');
+        Route::post('/campaigns/{campaign}/stop', [\App\Http\Controllers\Admin\WhatsappCampaignController::class, 'stop'])->name('campaigns.stop');
+        Route::post('/campaigns/{campaign}/force-batch', [\App\Http\Controllers\Admin\WhatsappCampaignController::class, 'forceNextBatch'])->name('campaigns.force-batch');
+        Route::delete('/campaigns/{campaign}', [\App\Http\Controllers\Admin\WhatsappCampaignController::class, 'destroy'])->name('campaigns.destroy');
         
         Route::delete('/templates/{template}', [\App\Http\Controllers\Admin\WhatsappTemplateController::class, 'destroy'])->name('templates.destroy');
         Route::get('/contacts', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'index'])->name('contacts');
         Route::post('/contacts', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'store'])->name('contacts.store');
+        Route::post('/contacts/import', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'import'])->name('contacts.import');
         Route::get('/contacts/sample', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'downloadSample'])->name('contacts.sample');
         Route::post('/contacts/groups', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'storeGroup'])->name('contacts.groups.store');
         Route::put('/contacts/groups/{group}', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'updateGroup'])->name('contacts.groups.update');
         Route::delete('/contacts/groups/{group}', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'destroyGroup'])->name('contacts.groups.destroy');
         Route::get('/contacts/groups/{group}/export', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'exportGroup'])->name('contacts.groups.export');
         Route::post('/contacts/bulk-groups', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'bulkAddGroups'])->name('contacts.bulk-groups');
+        Route::delete('/contacts/bulk/destroy-all', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'destroyAll'])->name('contacts.destroyAll');
+        Route::delete('/contacts/bulk/empty-trash', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'emptyTrash'])->name('contacts.emptyTrash');
         Route::put('/contacts/{contact}', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'update'])->name('contacts.update');
         Route::delete('/contacts/{contact}', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'destroy'])->name('contacts.destroy');
         Route::post('/contacts/{id}/restore', [\App\Http\Controllers\Admin\WhatsappContactController::class, 'restoreContact'])->name('contacts.restore');
@@ -278,6 +291,14 @@ Route::middleware(['auth', 'role:customer,admin'])
         Route::view('/conversations', 'admin.whatsapp.conversations')->name('conversations');
         Route::get('/settings', [\App\Http\Controllers\Admin\WhatsappSettingsController::class, 'index'])->name('settings');
         Route::put('/settings', [\App\Http\Controllers\Admin\WhatsappSettingsController::class, 'update'])->name('settings.update');
+        
+        // Auto-Reply Rules Management
+        Route::get('/auto-reply', [\App\Http\Controllers\Admin\WhatsappAutoReplyController::class, 'index'])->name('auto-reply.index');
+        Route::post('/auto-reply', [\App\Http\Controllers\Admin\WhatsappAutoReplyController::class, 'store'])->name('auto-reply.store');
+        Route::put('/auto-reply/{rule}', [\App\Http\Controllers\Admin\WhatsappAutoReplyController::class, 'update'])->name('auto-reply.update');
+        Route::post('/auto-reply/{rule}/toggle', [\App\Http\Controllers\Admin\WhatsappAutoReplyController::class, 'toggle'])->name('auto-reply.toggle');
+        Route::delete('/auto-reply/{rule}', [\App\Http\Controllers\Admin\WhatsappAutoReplyController::class, 'destroy'])->name('auto-reply.destroy');
+        Route::delete('/auto-reply-logs/clear', [\App\Http\Controllers\Admin\WhatsappAutoReplyController::class, 'clearLogs'])->name('auto-reply.clear-logs');
         
         // API routes for real-time chat frontend
         Route::get('/api/conversations/updates', [\App\Http\Controllers\Admin\WhatsappFrontendController::class, 'checkUpdates'])->name('api.conversations.updates');
@@ -292,3 +313,9 @@ require __DIR__.'/auth.php';
 // Webhook endpoints for WhatsApp message received
 Route::get('/whatsapp/message/recieved', [\App\Http\Controllers\WhatsappController::class, 'verify']);
 Route::post('/whatsapp/message/recieved', [\App\Http\Controllers\WhatsappController::class, 'handleWebhook']);
+
+// Webhook endpoints for Facebook / Meta
+Route::get('/facebook/webhook', [\App\Http\Controllers\FacebookWebhookController::class, 'verify'])->name('facebook.webhook');
+Route::post('/facebook/webhook', [\App\Http\Controllers\FacebookWebhookController::class, 'handleWebhook']);
+Route::get('/webhook/facebook', [\App\Http\Controllers\FacebookWebhookController::class, 'verify']);
+Route::post('/webhook/facebook', [\App\Http\Controllers\FacebookWebhookController::class, 'handleWebhook']);

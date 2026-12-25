@@ -143,6 +143,17 @@ class DashboardController extends Controller
                 'hint' => AutomationRule::query()->tap($userScope)->where('status', AutomationRule::STATUS_ACTIVE)->count().' active rules',
                 'tone' => 'purple',
             ],
+            [
+                'label' => 'WhatsApp Messaging Spent',
+                'value' => '₹' . number_format(\App\Models\WhatsappMessage::query()
+                    ->whereHas('conversation.phoneNumber.account', function ($query) use ($userScope) {
+                        $query->tap($userScope);
+                    })
+                    ->where('is_billed', true)
+                    ->sum('charged_amount'), 2),
+                'hint' => 'Total amount spent',
+                'tone' => 'success',
+            ],
         ];
 
         $recentActivities = ActivityLog::query()

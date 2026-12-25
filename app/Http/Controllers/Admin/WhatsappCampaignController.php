@@ -73,9 +73,12 @@ class WhatsappCampaignController extends Controller
             'template_id' => 'required|exists:whatsapp_templates,id',
             'contact_ids' => 'nullable|array',
             'group_ids' => 'nullable|array',
-            'schedule_at' => 'nullable|date_format:Y-m-d\TH:i',
+            'schedule_at' => 'nullable|date',
+            'custom_daily_limit' => 'nullable|integer|min:1',
             'header_variables' => 'nullable|array',
             'body_variables' => 'nullable|array',
+            'exclude_template_checkbox' => 'nullable',
+            'exclude_template_id' => 'nullable|exists:whatsapp_templates,id',
         ]);
 
         if (empty($request->contact_ids) && empty($request->group_ids)) {
@@ -96,13 +99,14 @@ class WhatsappCampaignController extends Controller
 
         // Gather all unique contacts
         $contactIdsToMessage = [];
-        if (!empty($request->contact_ids)) {
-            if (in_array('all', $request->contact_ids)) {
-                $allContacts = WhatsappContact::where('user_id', auth()->id())->pluck('id');
-                foreach ($allContacts as $cid) {
-                    $contactIdsToMessage[$cid] = true;
-                }
-            } else {
+
+        if ($request->has('send_to_all_contacts') && $request->send_to_all_contacts == '1') {
+            $allContacts = WhatsappContact::where('user_id', auth()->id())->pluck('id');
+            foreach ($allContacts as $cid) {
+                $contactIdsToMessage[$cid] = true;
+            }
+        } else {
+            if (!empty($request->contact_ids)) {
                 foreach ($request->contact_ids as $cid) {
                     $contactIdsToMessage[$cid] = true;
                 }
@@ -124,10 +128,54 @@ class WhatsappCampaignController extends Controller
             return response()->json(['success' => false, 'error' => 'No valid contacts found.'], 422);
         }
 
+        // Apply dynamic conditions
+        if ($request->has('exclude_template_checkbox') && $request->exclude_template_checkbox === 'on' && $request->filled('exclude_template_id')) {
+            $excludeTemplateId = $request->exclude_template_id;
+            
+            // Find contacts who already received this template
+            $excludedContactIds = \App\Models\WhatsappConversation::whereHas('messages', function($query) use ($excludeTemplateId) {
+                $query->where('whatsapp_template_id', $excludeTemplateId)
+                      ->whereIn('status', ['sent', 'delivered', 'read']); // Exclude only if it was successfully sent
+            })->pluck('whatsapp_contact_id')->toArray();
+
+            $contactIdsToMessage = array_diff($contactIdsToMessage, $excludedContactIds);
+            
+            if (empty($contactIdsToMessage)) {
+                return response()->json(['success' => false, 'error' => 'All selected contacts have already received the chosen template.'], 422);
+            }
+        }
+
+        // Determine the daily limit based on the connected phone number's tier
+        $phoneNumber = \App\Models\WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)
+            ->whereIn('status', ['connected', 'registered', 'APPROVED'])
+            ->first();
+        if (!$phoneNumber) {
+            $phoneNumber = \App\Models\WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first();
+        }
+
+        $dailyLimit = null; // null means UNLIMITED
+        if ($request->filled('custom_daily_limit') && $request->custom_daily_limit > 0) {
+            $dailyLimit = (int)$request->custom_daily_limit;
+        } else {
+            if ($phoneNumber && $phoneNumber->messaging_limit_tier) {
+                $tier = $phoneNumber->messaging_limit_tier;
+                if ($tier == '50') $dailyLimit = 50;
+                elseif ($tier == '250') $dailyLimit = 250;
+                elseif ($tier == '1K') $dailyLimit = 1000;
+                elseif ($tier == '10K') $dailyLimit = 10000;
+                elseif ($tier == '100K') $dailyLimit = 100000;
+                elseif ($tier == 'UNLIMITED') $dailyLimit = null;
+                else $dailyLimit = (int)$tier > 0 ? (int)$tier : 1000;
+            } else {
+                $dailyLimit = 1000; // default safe limit if tier not available
+            }
+        }
+
         // Build variables for DB
         $variables = [
             'header' => $request->header_variables ?? [],
             'body' => $request->body_variables ?? [],
+            'daily_limit' => $dailyLimit,
         ];
 
         // Build Meta API components
@@ -158,7 +206,7 @@ class WhatsappCampaignController extends Controller
         }
 
         // Generate Campaign
-        $campaignIdStr = date('YmdHis');
+        $campaignIdStr = date('YmdHis') . '_' . uniqid();
         $campaign = WhatsappCampaign::create([
             'user_id' => auth()->id(),
             'whatsapp_account_id' => $account->id,
@@ -170,6 +218,7 @@ class WhatsappCampaignController extends Controller
         ]);
 
         $queuedCount = 0;
+        
         foreach ($contactIdsToMessage as $contactId) {
             if ($delay) {
                 \App\Jobs\SendWhatsappTemplateJob::dispatch($account->id, $template->id, $contactId, $components, $campaign->id)->delay($delay);
@@ -224,5 +273,72 @@ class WhatsappCampaignController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    public function forceNextBatch(WhatsappCampaign $campaign)
+    {
+        if ($campaign->user_id !== auth()->id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if ($campaign->status !== 'processing') {
+            return redirect()->back()->with('error', 'Only processing campaigns can be forced to send the next batch.');
+        }
+
+        $dailyLimit = $campaign->variables['daily_limit'] ?? 0;
+        if ($dailyLimit <= 0) {
+            return redirect()->back()->with('error', 'This campaign does not have a daily limit set (it is unlimited).');
+        }
+
+        // Add bonus to variables
+        $bonusKey = 'bonus_' . now()->toDateString();
+        $variables = $campaign->variables;
+        $currentBonus = $variables[$bonusKey] ?? 0;
+        $variables[$bonusKey] = $currentBonus + $dailyLimit;
+        
+        $campaign->variables = $variables;
+        $campaign->save();
+
+        // Update up to $dailyLimit jobs in the queue that are delayed, setting them to now
+        $updated = \DB::table('jobs')
+            ->where('queue', 'whatsapp')
+            ->where('payload', 'like', '%campaignId%;i:' . $campaign->id . ';%')
+            ->where('available_at', '>', now()->timestamp)
+            ->orderBy('available_at', 'asc')
+            ->limit($dailyLimit)
+            ->update(['available_at' => now()->timestamp]);
+
+        return redirect()->back()->with('success', 'Next batch of ' . $dailyLimit . ' contacts (actually awakened ' . $updated . ' sleeping jobs) has been forced to send immediately today!');
+    }
+
+    public function stop(WhatsappCampaign $campaign)
+    {
+        if ($campaign->user_id !== auth()->id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if (in_array($campaign->status, ['processing', 'scheduled', 'pending'])) {
+            $campaign->status = 'stopped';
+            $campaign->save();
+            return redirect()->back()->with('success', 'Campaign stopped successfully.');
+        }
+
+        return redirect()->back()->with('error', 'Campaign is not currently running.');
+    }
+
+    public function destroy(WhatsappCampaign $campaign)
+    {
+        if ($campaign->user_id !== auth()->id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        // Setting status to deleted prevents running jobs from executing
+        $campaign->status = 'deleted';
+        $campaign->save();
+
+        $campaign->messages()->delete();
+        $campaign->delete();
+
+        return redirect()->back()->with('success', 'Campaign deleted successfully.');
     }
 }

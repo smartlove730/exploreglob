@@ -269,7 +269,7 @@
                     '50' => 'Tier 0 (50/day)', '250' => 'Tier 1 (250/day)',
                     '1K' => 'Tier 1 (1K/day)', '10K' => 'Tier 2 (10K/day)',
                     '100K' => 'Tier 3 (100K/day)', 'UNLIMITED' => 'Unlimited',
-                    default => 'Tier 1 (' . $tier . '/day)',
+                    default => 'Limit (' . $tier . '/day)',
                 };
             @endphp
 

@@ -4,8 +4,8 @@
     @yield('SeoTags')
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/png" href="{{asset('images/postzy-favicon.png')}}">
-    <title>@yield('title', 'Postzy')</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/postzy-favicon.png') }}">
+    <title>@yield('title', 'Postzy — Authentication')</title>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,31 +16,32 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
     <!-- Custom CSS -->
+    @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/animations.js'])
     <link rel="stylesheet" href="{{ asset('/css/custom.css') }}">
     <link rel="stylesheet" href="{{ asset('/css/auth.css') }}">
 </head>
 <body>
 
 <header>
-  <nav class="navbar navbar-expand-lg navbar-light bg-light fixed-top shadow-sm" id="mainNavbar">
-  <div class="container">
+  <nav class="navbar navbar-expand-lg navbar-light fixed-top" id="mainNavbar">
+    <div class="container">
       <a class="navbar-brand fw-bold" href="{{ url('/') }}">
         @if(file_exists(public_path('images/postzy-logo.png')))
         <img src="{{ asset('images/postzy-logo.png') }}" alt="Postzy logo" loading="eager" decoding="async">
         @endif
-        Postzy
+        <span>Postzy</span>
       </a>
 
-    <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2">
         @if(!request()->routeIs('login'))
-        <a href="{{ route('login') }}" class="btn btn-sm" style="color: var(--pz-slate-600); font-weight: 500;">Log in</a>
+          <a href="{{ route('login') }}" class="btn btn-sm btn-outline-secondary">Log in</a>
         @endif
         @if(!request()->routeIs('register') && Route::has('register'))
-        <a href="{{ route('register') }}" class="btn btn-primary btn-sm">Sign up</a>
+          <a href="{{ route('register') }}" class="btn btn-primary btn-sm">Sign up</a>
         @endif
+      </div>
     </div>
-  </div>
-</nav>
+  </nav>
 </header>
 
 <main>
@@ -57,7 +58,7 @@
                     @endif
                     <span class="footer-brand-text">Postzy</span>
                 </a>
-                <p class="footer-muted mt-2" style="font-size:0.85rem;">Your premium destination for discovering stories, guides, and insights from around the world.</p>
+                <p class="footer-muted mt-2" style="font-size:0.875rem;">Your destination for discovering stories, guides, and insights from around the world.</p>
             </div>
 
             <div class="col-12 col-md-6">
@@ -66,7 +67,7 @@
                     <li><a href="{{ url('/about') }}">About Us</a></li>
                     <li><a href="{{ url('/contact') }}">Contact</a></li>
                     <li><a href="{{ url('/policy') }}">Privacy Policy</a></li>
-                    <li><a href="{{ url('/terms') }}">Terms & Conditions</a></li>
+                    <li><a href="{{ url('/terms') }}">Terms of Service</a></li>
                 </ul>
             </div>
         </div>
@@ -78,7 +79,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
-// Password visibility toggle
+// Password visibility toggle & interactions
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.auth-password-toggle').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -132,14 +133,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (strengthText) {
                 strengthText.textContent = val.length > 0 ? labels[score] || '' : '';
             }
-        });
-    }
-
-    // Navbar scroll effect
-    const navbar = document.getElementById('mainNavbar');
-    if (navbar) {
-        window.addEventListener('scroll', () => {
-            navbar.classList.toggle('scrolled', window.scrollY > 20);
         });
     }
 });

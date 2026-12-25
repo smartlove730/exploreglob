@@ -24,6 +24,9 @@ Route::prefix('v1')->group(function () {
     // Public API endpoints (no auth required)
     Route::get('/categories', [ApiCategoryController::class, 'index']);
     Route::get('/categories/{id}', [ApiCategoryController::class, 'show']);
+    
+    // WhatsApp API endpoint
+    Route::post('/send-whatsapp-template', [\App\Http\Controllers\Api\WhatsappApiController::class, 'sendTemplate']);
 });
 
 Route::post('/razorpay/webhook', [BillingController::class, 'webhook'])

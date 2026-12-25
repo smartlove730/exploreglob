@@ -397,12 +397,16 @@
                     <div class="char-counter"><span id="headerCharCount">0</span> / 60</div>
                 </div>
 
-                <!-- Media header hint -->
+                <!-- Media header input -->
                 <div id="headerMediaGroup" class="d-none">
-                    <div class="alert alert-light border py-2 px-3 mb-0">
+                    <label class="form-label fw-semibold text-dark">Sample Media <span class="text-danger">*</span></label>
+                    <input type="file" name="header_media" id="headerMediaInput" class="form-control shadow-none border-light bg-light" accept="image/*,video/*,.pdf,.doc,.docx">
+                    <div class="form-text">Provide a sample file for WhatsApp to review. This is required by Meta.</div>
+                    
+                    <div class="alert alert-light border py-2 px-3 mt-3 mb-0">
                         <small class="text-muted">
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="me-1"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-                            Media will be uploaded when sending the template message. The preview shows a placeholder.
+                            The actual media to be sent to users will be chosen when sending the template message. The preview shows a placeholder.
                         </small>
                     </div>
                 </div>
@@ -576,6 +580,11 @@ document.addEventListener('DOMContentLoaded', function() {
             } else if (val === 'image' || val === 'video' || val === 'document') {
                 mediaGroup.classList.remove('d-none');
                 previewHeaderMedia.classList.remove('d-none');
+
+                const mediaInput = document.getElementById('headerMediaInput');
+                if (val === 'image') mediaInput.accept = 'image/*';
+                if (val === 'video') mediaInput.accept = 'video/*';
+                if (val === 'document') mediaInput.accept = '.pdf,.doc,.docx,.txt,.xls,.xlsx,.ppt,.pptx';
 
                 // Update icon based on type
                 const icons = {

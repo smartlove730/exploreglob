@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
     @yield('SeoTags')
-<meta name="google-adsense-account" content="ca-pub-3230339294601454">
+    <meta name="google-adsense-account" content="ca-pub-3230339294601454">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/png" href="{{asset('images/postzy-favicon.png')}}">
+    <link rel="icon" type="image/png" href="{{ asset('images/postzy-favicon.png') }}">
+    <title>@yield('title', 'Postzy — Discover Stories, Guides & Insights')</title>
+
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,130 +21,146 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('/css/custom.css') }}">
 
- <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-REDTM9GQ3P"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-REDTM9GQ3P');
-</script>
-    
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-REDTM9GQ3P"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-REDTM9GQ3P');
+    </script>
 </head>
 <body>
 
 <header>
-  <nav class="navbar navbar-expand-lg navbar-light bg-light fixed-top shadow-sm" id="mainNavbar">
-  <div class="container">
+  <nav class="navbar navbar-expand-lg navbar-light fixed-top" id="mainNavbar">
+    <div class="container">
       <a class="navbar-brand fw-bold" href="{{ url('/') }}">
+        @if(file_exists(public_path('images/postzy-logo.png')))
         <img src="{{ asset('images/postzy-logo.png') }}" alt="Postzy logo" loading="eager" decoding="async">
-        Postzy
+        @endif
+        <span>Postzy</span>
       </a>
  
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
-      data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+        data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
    
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav me-auto d-none d-lg-flex">
-        <li class="nav-item">
-          <a class="nav-link" href="{{ url('/') }}">Home</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="{{ url('/explore') }}">Explore</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="{{ url('/travel') }}">Categories</a>
-        </li>
-        @foreach($travelNavCategories ?? [] as $navCategory)
-        <li class="nav-item">
-          <a class="nav-link" href="{{ url('/travel/' . $navCategory->slug) }}">{{ $navCategory->name }}</a>
-        </li>
-        @endforeach
-        <li class="nav-item">
-          <a class="nav-link" href="{{ url('/contact') }}">Contact</a>
-        </li>
-      </ul>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item">
+            <a class="nav-link {{ request()->is('/') ? 'active' : '' }}" href="{{ url('/') }}">Home</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {{ request()->is('explore*') ? 'active' : '' }}" href="{{ url('/explore') }}">Explore</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {{ request()->is('travel') ? 'active' : '' }}" href="{{ url('/travel') }}">Categories</a>
+          </li>
+          @foreach($travelNavCategories ?? [] as $navCategory)
+          <li class="nav-item d-none d-xl-block">
+            <a class="nav-link {{ request()->is('travel/'.$navCategory->slug) ? 'active' : '' }}" href="{{ url('/travel/' . $navCategory->slug) }}">{{ $navCategory->name }}</a>
+          </li>
+          @endforeach
+          <li class="nav-item">
+            <a class="nav-link {{ request()->is('contact*') ? 'active' : '' }}" href="{{ url('/contact') }}">Contact</a>
+          </li>
+        </ul>
 
-      <div class="header-search-wrapper me-3">
-        <input
-          type="search"
-          id="header-search-input"
-          class="form-control form-control-sm"
-          placeholder="Search categories and blogs..."
-          autocomplete="off"
-        >
-        <div id="header-search-results" class="header-search-dropdown d-none"></div>
+        <div class="header-search-wrapper me-lg-3 my-2 my-lg-0">
+          <input
+            type="search"
+            id="header-search-input"
+            class="form-control form-control-sm"
+            placeholder="Search categories & stories..."
+            autocomplete="off"
+          >
+          <div id="header-search-results" class="header-search-dropdown d-none"></div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          @if(isset($countries) && count($countries) > 0)
+          <div class="country-select-wrapper">
+            <select class="form-select form-select-sm" style="min-width:140px;max-width:180px;" onchange="if(this.value){window.location=this.value}">
+              <option value="">🌍 Country</option>
+              @foreach($countries as $country)
+                @if($country->code == 'US')
+                <option value="{{ url('country/'.$country->code) }}" @selected(($country->id ?? null) == (session('country') ?? 183))>
+                  {{ $country->name }}
+                </option>
+                @endif
+              @endforeach
+            </select>
+          </div>
+          @endif
+
+          @auth
+            <a href="{{ route('admin.dashboard') }}" class="btn btn-primary btn-sm ms-lg-2">Dashboard</a>
+          @else
+            <a href="{{ route('login') }}" class="btn btn-sm btn-outline-secondary d-none d-md-inline-block">Log in</a>
+            <a href="{{ route('register') }}" class="btn btn-primary btn-sm">Get Started</a>
+          @endauth
+        </div>
       </div>
     </div>
-     <select class="form-select form-select-sm" style="width:200px" onchange="if(this.value){window.location=this.value}">
-        <option value="">🌍 Select Country</option>
-        @foreach($countries as $country)
-        @if($country->code == 'US')
-          <option value="{{ url('country/'.$country->code) }}" @selected(($country->id ?? null) == (session('country') ?? 183))>
-            {{ $country->name }}
-          </option>
-          @endif
-        @endforeach
-      </select>
-  </div>
-</nav>
+  </nav>
 </header>
 
-<main style="padding-top: 80px;">
+<main style="padding-top: 76px;">
     @yield('content')
 </main>
 
 <footer class="site-footer">
     <div class="container position-relative" style="z-index:1">
-        <div class="row g-4">
-            <div class="col-12 col-md-6 col-lg-3">
+        <div class="row g-4 mb-4">
+            <div class="col-12 col-md-6 col-lg-4">
                 <a href="{{ url('/') }}" class="footer-brand text-decoration-none d-inline-flex align-items-center gap-2 mb-3">
+                    @if(file_exists(public_path('images/postzy-logo.png')))
                     <img src="{{ asset('images/postzy-logo.png') }}" alt="Postzy logo" class="footer-logo">
+                    @endif
                     <span class="footer-brand-text">Postzy</span>
                 </a>
-                <p class="footer-muted mt-2" style="font-size:0.85rem;">Your premium destination for discovering stories, guides, and insights from around the world.</p>
+                <p class="footer-muted mt-2 pe-lg-4" style="font-size:0.875rem;">Your destination for discovering trending stories, curated travel guides, and expert social media automation tools.</p>
             </div>
 
-            <div class="col-12 col-md-6 col-lg-3">
+            <div class="col-6 col-md-6 col-lg-2">
                 <h5 class="footer-title">Company</h5>
                 <ul class="footer-links list-unstyled mb-0">
                     <li><a href="{{ url('/about') }}">About Us</a></li>
                     <li><a href="{{ url('/contact') }}">Contact</a></li>
                     <li><a href="{{ url('/policy') }}">Privacy Policy</a></li>
-                    <li><a href="{{ url('/terms') }}">Terms & Conditions</a></li>
+                    <li><a href="{{ url('/terms') }}">Terms of Service</a></li>
                     <li><a href="{{ url('/data-deletion') }}">Data Deletion</a></li>
                 </ul>
             </div>
 
-            <div class="col-12 col-md-6 col-lg-3">
-                <h5 class="footer-title">Top Categories</h5>
+            <div class="col-6 col-md-6 col-lg-3">
+                <h5 class="footer-title">Categories</h5>
                 <ul class="footer-links list-unstyled mb-0">
-                    @forelse($topFooterCategories as $footerCategory)
+                    @forelse($topFooterCategories ?? [] as $footerCategory)
                         <li>
                             <a href="{{ url('/travel/' . $footerCategory->slug) }}">
                                 {{ $footerCategory->name }}
                             </a>
                         </li>
                     @empty
-                        <li><span class="footer-muted">No categories available</span></li>
+                        <li><span class="footer-muted">Stories & Insights</span></li>
                     @endforelse
                 </ul>
             </div>
 
             <div class="col-12 col-md-6 col-lg-3">
-                <h5 class="footer-title">Popular Posts</h5>
+                <h5 class="footer-title">Popular Reads</h5>
                 <ul class="footer-links list-unstyled mb-0">
-                    @forelse($topFooterBlogs as $footerBlog)
+                    @forelse($topFooterBlogs ?? [] as $footerBlog)
                         <li>
                             <a href="{{ url('/travel/' . ($footerBlog->category?->slug ?? 'travel') . '/' . $footerBlog->slug) }}">
-                                {{ \Illuminate\Support\Str::limit($footerBlog->title, 40) }}
+                                {{ \Illuminate\Support\Str::limit($footerBlog->title, 38) }}
                             </a>
                         </li>
                     @empty
-                        <li><span class="footer-muted">No blogs available</span></li>
+                        <li><span class="footer-muted">Curated insights</span></li>
                     @endforelse
                 </ul>
             </div>
@@ -153,19 +171,7 @@
     
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    // Navbar scroll effect
-    const navbar = document.getElementById('mainNavbar');
-    if (navbar) {
-        window.addEventListener('scroll', () => {
-            navbar.classList.toggle('scrolled', window.scrollY > 20);
-        });
-    }
-
-    // Collapse fix
-    const navbarCollapse = document.getElementById('navbarNav');
-    if (navbarCollapse && window.innerWidth >= 992) navbarCollapse.classList.remove('collapse');
-
-    // Search functionality
+    // Header Search functionality
     const searchInput = document.getElementById('header-search-input');
     const searchResults = document.getElementById('header-search-results');
     let controller = null;

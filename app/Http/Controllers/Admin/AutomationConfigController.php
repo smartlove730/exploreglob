@@ -225,6 +225,27 @@ class AutomationConfigController extends Controller
         return back()->with('success', 'Queue item dispatched for immediate execution.');
     }
 
+    public function retryQueueItem(AutomationQueueItem $queueItem): RedirectResponse
+    {
+        $this->authorizeQueueItem($queueItem);
+
+        abort_unless(
+            $queueItem->status === AutomationQueueItem::STATUS_FAILED,
+            422,
+            'Only failed items can be retried.'
+        );
+
+        $queueItem->update([
+            'status' => AutomationQueueItem::STATUS_QUEUED,
+            'scheduled_for' => now(),
+            'last_error' => null,
+        ]);
+
+        ProcessAutomationQueueItemJob::dispatch($queueItem->id);
+
+        return back()->with('success', 'Queue item queued for retry.');
+    }
+
     private function formData(): array
     {
         return [
