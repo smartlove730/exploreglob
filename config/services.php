@@ -47,8 +47,10 @@ return [
     'whatsapp' => [
         'app_id' => env('WHATSAPP_APP_ID'),
         'app_secret' => env('WHATSAPP_APP_SECRET'),
-        'client_token' => env('WHATSAPP_CLIENT_TOKEN'),
+        'api_token' => env('WHATSAPP_API_TOKEN'),
         'config_id' => env('WHATSAPP_CONFIG_ID'),
+        'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v26.0'),
+        'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
     ],
 
 

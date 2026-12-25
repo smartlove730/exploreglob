@@ -34,7 +34,7 @@ class WhatsappCloudApiService
     {
         $url = $this->getBaseUrl($account->api_version) . '/' . ltrim($endpoint, '/');
 
-        Log::info("WhatsApp API {$method} Request to {$url}", ['data' => $data]);
+        Log::info("WhatsApp API {$method} request.", ['endpoint' => $endpoint]);
 
         if ($method === 'post') {
             $response = Http::withToken($account->access_token)->post($url, $data);
@@ -42,10 +42,7 @@ class WhatsappCloudApiService
             $response = Http::withToken($account->access_token)->get($url, $data);
         }
 
-        Log::info("WhatsApp API Response from {$url}", [
-            'status' => $response->status(),
-            'body' => $response->json()
-        ]);
+        Log::info('WhatsApp API response received.', ['status' => $response->status()]);
 
         if ($response->failed()) {
             $error = $response->json('error.message') ?? 'Unknown WhatsApp API error';
@@ -183,7 +180,10 @@ class WhatsappCloudApiService
      */
     public function uploadProfilePicture(WhatsappAccount $account, string $filePath, string $mimeType): string
     {
-        $appId = config('services.whatsapp.app_id', config('services.facebook.app_id'));
+        $appId = config('services.whatsapp.app_id');
+        if (!$appId) {
+            throw new Exception('WhatsApp App ID is not configured. It is required for uploading profile pictures.');
+        }
         $fileSize = filesize($filePath);
         $fileName = basename($filePath);
 
@@ -235,7 +235,7 @@ class WhatsappCloudApiService
      */
     public function uploadTemplateMedia(WhatsappAccount $account, string $filePath, string $mimeType): string
     {
-        $appId = config('services.whatsapp.app_id', config('services.facebook.app_id'));
+        $appId = config('services.whatsapp.app_id');
         if (!$appId) {
             throw new Exception("WhatsApp App ID is not configured. It is required for uploading template media.");
         }

@@ -30,7 +30,7 @@ class AuthController extends Controller
                 return back()->withErrors(['email' => 'You are not authorized to access admin.']);
             }
 
-            return redirect()->intended(route('admin.dashboard'));
+            return redirect()->intended(route('admin.whatsapp.dashboard'));
         }
 
         return back()->withErrors(['email' => 'Invalid credentials']);

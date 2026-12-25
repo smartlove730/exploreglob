@@ -15,30 +15,24 @@ use App\Services\WhatsappAutoReplyService;
 
 class WhatsappController extends Controller
 {
-    private $verifyToken = 'random_string_token_12345';
-
     public function verify(Request $request)
     {
-        Log::info('WhatsApp Webhook Verification hit (GET)', $request->all());
-        
         $mode = $request->query('hub_mode') ?: $request->query('hub.mode');
         $token = $request->query('hub_verify_token') ?: $request->query('hub.verify_token');
         $challenge = $request->query('hub_challenge') ?: $request->query('hub.challenge');
+        Log::info('WhatsApp webhook verification request received.', [
+            'mode' => $mode,
+            'token_present' => (bool) $token,
+        ]);
         
         if ($mode && $token) {
-            $validTokens = [$this->verifyToken];
+            $validTokens = [];
 
-            if ($configToken = config('services.facebook.webhook_verify_token')) {
+            if ($configToken = config('services.whatsapp.webhook_verify_token')) {
                 $validTokens[] = $configToken;
             }
 
             try {
-                $appTokens = \App\Models\FacebookApp::where('is_active', true)
-                    ->whereNotNull('webhook_verify_token')
-                    ->pluck('webhook_verify_token')
-                    ->all();
-                $validTokens = array_merge($validTokens, $appTokens);
-
                 $waTokens = WhatsappAccount::whereNotNull('webhook_verify_token')
                     ->pluck('webhook_verify_token')
                     ->all();
@@ -53,12 +47,12 @@ class WhatsappController extends Controller
                 Log::info('WEBHOOK_VERIFIED');
                 return response($challenge, 200);
             } else {
-                Log::warning('WEBHOOK_VERIFICATION_FAILED', ['expected' => $validTokens, 'received' => $token]);
+                Log::warning('WEBHOOK_VERIFICATION_FAILED', ['received_token_present' => (bool) $token]);
                 return response('Forbidden', 403);
             }
         }
         
-        return response($this->verifyToken);
+        return response('Invalid webhook verification request.', 400);
     }
     
     /**
@@ -66,8 +60,21 @@ class WhatsappController extends Controller
      */
     public function handleWebhook(Request $request)
     {
-        // We use json_encode to bypass Monolog's 9-level depth limit for arrays
-        Log::info('WhatsApp Webhook Event received (POST): ' . json_encode($request->all()));
+        $appSecret = config('services.whatsapp.app_secret');
+        $signature = $request->header('X-Hub-Signature-256');
+        $expectedSignature = $appSecret
+            ? 'sha256=' . hash_hmac('sha256', $request->getContent(), $appSecret)
+            : null;
+
+        if (!$expectedSignature || !$signature || !hash_equals($expectedSignature, $signature)) {
+            Log::warning('Rejected WhatsApp webhook with invalid or unconfigured signature.');
+            return response('Invalid webhook signature.', 403);
+        }
+
+        Log::info('WhatsApp webhook event received.', [
+            'object' => $request->input('object'),
+            'entry_count' => count((array) $request->input('entry', [])),
+        ]);
         
         $body = $request->all();
         
@@ -152,7 +159,10 @@ class WhatsappController extends Controller
                     // Get contact profile name if available
                     $contactName = $value['contacts'][0]['profile']['name'] ?? $from;
                     
-                    Log::info('Message received', ['from' => $from, 'body' => $msgBody, 'phone_number_id' => $phoneNumberId]);
+                    Log::info('WhatsApp message received.', [
+                        'message_type' => $msgType,
+                        'phone_number_id' => $phoneNumberId,
+                    ]);
                     
                     // Find the associated WhatsApp Account
                     $account = \App\Models\WhatsappAccount::where('phone_number_id', $phoneNumberId)->first();
@@ -171,7 +181,7 @@ class WhatsappController extends Controller
                         // Get or create Contact
                         $contact = \App\Models\WhatsappContact::firstOrCreate(
                             ['user_id' => $account->user_id, 'phone_number' => $from],
-                            ['name' => $contactName, 'opted_in' => true, 'last_message_at' => now()]
+                            ['name' => $contactName, 'opted_in' => false, 'last_message_at' => now()]
                         );
                         
                         // Check for Opt-in / Opt-out keywords
@@ -183,11 +193,11 @@ class WhatsappController extends Controller
                         if (in_array($msgTextLower, $optOutKeywords)) {
                             $contact->opted_in = false;
                             $optStatusChanged = true;
-                            Log::info('Contact opted OUT', ['contact_id' => $contact->id, 'phone' => $from]);
+                            Log::info('Contact opted OUT', ['contact_id' => $contact->id]);
                         } elseif (in_array($msgTextLower, $optInKeywords)) {
                             $contact->opted_in = true;
                             $optStatusChanged = true;
-                            Log::info('Contact opted IN', ['contact_id' => $contact->id, 'phone' => $from]);
+                            Log::info('Contact opted IN', ['contact_id' => $contact->id]);
                         }
                         
                         if ($optStatusChanged || $contact->name !== $contactName) {
@@ -331,38 +341,6 @@ class WhatsappController extends Controller
                     
                     $dbMessage = \App\Models\WhatsappMessage::with(['conversation.phoneNumber.account.user', 'template'])->where('whatsapp_message_id', $messageId)->first();
                     
-                    if ($dbMessage && !$dbMessage->is_billed && $status === 'sent') {
-                        $cost = 0;
-                        if ($dbMessage->template) {
-                            $category = strtoupper($dbMessage->template->category);
-                            if ($category === 'MARKETING') {
-                                $cost = 0.97;
-                            } elseif (in_array($category, ['UTILITY', 'AUTHENTICATION'])) {
-                                $cost = 0.17;
-                            }
-                        }
-                        
-                        if ($cost > 0) {
-                            $user = $dbMessage->conversation->phoneNumber->account->user ?? null;
-                            if ($user) {
-                                $user->wallet_balance -= $cost;
-                                $user->save();
-                                
-                                \App\Models\WalletTransaction::create([
-                                    'user_id' => $user->id,
-                                    'amount' => $cost,
-                                    'type' => 'debit',
-                                    'description' => "Charge for WhatsApp {$dbMessage->template->category} message",
-                                    'reference_type' => get_class($dbMessage),
-                                    'reference_id' => $dbMessage->id,
-                                ]);
-                                
-                                $updateData['is_billed'] = true;
-                                $updateData['charged_amount'] = $cost;
-                            }
-                        }
-                    }
-
                     \App\Models\WhatsappMessage::where('whatsapp_message_id', $messageId)->update($updateData);
                     
                     Log::info('Message status updated', ['id' => $messageId, 'status' => $status]);

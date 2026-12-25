@@ -204,7 +204,7 @@ class WhatsappContactController extends Controller
         }
 
         $imported = 0;
-        $optedIn = $request->has('opted_in');
+        $confirmOptIn = $request->boolean('opted_in');
 
         while (($row = fgetcsv($handle)) !== false) {
             if (!isset($row[$phoneIndex]) || empty(trim($row[$phoneIndex]))) {
@@ -215,10 +215,17 @@ class WhatsappContactController extends Controller
             // Format phone number, optional, based on requirements
             $name = $nameIndex !== -1 && isset($row[$nameIndex]) ? trim($row[$nameIndex]) : null;
 
-            $contact = WhatsappContact::updateOrCreate(
-                ['user_id' => $request->user()->id, 'phone_number' => $phone],
-                ['name' => $name, 'opted_in' => $optedIn]
-            );
+            $contact = WhatsappContact::firstOrNew([
+                'user_id' => $request->user()->id,
+                'phone_number' => $phone,
+            ]);
+            $contact->name = $name ?: $contact->name;
+            if ($confirmOptIn) {
+                $contact->opted_in = true;
+            } elseif (!$contact->exists) {
+                $contact->opted_in = false;
+            }
+            $contact->save();
 
             if ($request->filled('group_id')) {
                 $contact->groups()->syncWithoutDetaching([$request->group_id]);

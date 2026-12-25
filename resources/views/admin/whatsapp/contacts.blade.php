@@ -442,9 +442,9 @@
                     </div>
                     
                     <div class="form-check mb-2">
-                        <input class="form-check-input" type="checkbox" name="opted_in" id="optInCheck" value="1" checked>
+                        <input class="form-check-input" type="checkbox" name="opted_in" id="optInCheck" value="1">
                         <label class="form-check-label small" for="optInCheck">
-                            Mark all imported contacts as Opted-in
+                            Confirm all imported contacts explicitly agreed to WhatsApp messages
                         </label>
                     </div>
                 </div>
@@ -574,11 +574,11 @@
                     </div>
                     
                     <div class="form-check mb-2">
-                        <input class="form-check-input mt-1" type="checkbox" name="opted_in" id="createContactOptedIn" value="1" checked>
+                        <input class="form-check-input mt-1" type="checkbox" name="opted_in" id="createContactOptedIn" value="1">
                         <label class="form-check-label fw-medium text-dark ms-1" for="createContactOptedIn">
-                            Opted In
+                            Contact explicitly agreed to WhatsApp messages
                         </label>
-                        <div class="form-text small">Users must opt-in to receive template messages.</div>
+                        <div class="form-text small">Leave unchecked until consent is confirmed. Only opted-in contacts are sent campaigns.</div>
                     </div>
                 </div>
                 <div class="modal-footer border-top-0 pt-0 px-4 pb-4">

@@ -138,7 +138,7 @@
             @endif
         </p>
     </div>
-    @if($canRegister)
+    @if($canRegister && $embeddedSignupConfigured)
         <button class="btn wa-btn d-flex align-items-center gap-2" onclick="launchEmbeddedSignup()" id="headerConnectBtn">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path><line x1="12" y1="2" x2="12" y2="10"></line><line x1="8" y1="6" x2="16" y2="6"></line></svg>
             Register Number
@@ -174,13 +174,21 @@
                         <strong>Limit:</strong> 1 phone number per account.
                     </p>
 
-                    <button class="meta-connect-btn" onclick="launchEmbeddedSignup()" id="mainConnectBtn">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-                        Connect with Meta
-                    </button>
+                    @if($embeddedSignupConfigured)
+                        <button class="meta-connect-btn" onclick="launchEmbeddedSignup()" id="mainConnectBtn">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                            Connect with Meta
+                        </button>
+                    @else
+                        <div class="alert alert-warning text-start mx-auto" style="max-width: 650px;">
+                            <strong>Meta Embedded Signup needs setup.</strong>
+                            Add <code>WHATSAPP_APP_ID</code>, <code>WHATSAPP_APP_SECRET</code>, and <code>WHATSAPP_CONFIG_ID</code> to the server environment, then restart the app.
+                            <a href="{{ route('admin.whatsapp.settings') }}">Open WhatsApp settings</a> to configure a manual Cloud API connection in the meantime.
+                        </div>
+                    @endif
 
                     <div class="flow-steps">
-                        <div class="flow-step"><span class="flow-step-num">1</span>Login with Facebook</div>
+                        <div class="flow-step"><span class="flow-step-num">1</span>Login with Meta</div>
                         <span class="flow-step-arrow d-none d-sm-block">→</span>
                         <div class="flow-step"><span class="flow-step-num">2</span>Select Business</div>
                         <span class="flow-step-arrow d-none d-sm-block">→</span>
@@ -342,7 +350,7 @@
                     <div class="mb-3"><div class="text-muted small">WABA ID</div><div class="fw-semibold">{{ $account->business_account_id ?? '—' }}</div></div>
                     <div class="mb-3"><div class="text-muted small">API Version</div><div class="fw-semibold">{{ $account->api_version }}</div></div>
                     <div class="mb-3"><div class="text-muted small">Access Token</div><div class="fw-semibold text-truncate" style="max-width:250px;">{{ $account->access_token ? '••••••••' . substr($account->access_token, -8) : 'Not set' }}</div></div>
-                    <div class="mb-3"><div class="text-muted small">Webhook URL</div><div class="fw-semibold small text-truncate">{{ url('/whatsapp/message/recieved') }}</div></div>
+                        <div class="mb-3"><div class="text-muted small">Webhook URL</div><div class="fw-semibold small text-truncate">{{ url('/whatsapp/webhook') }}</div></div>
                     <div class="text-muted small mt-3 border-top pt-3"><strong>Limit:</strong> 1 phone number per account.<br>To register a different number, disconnect the current one first.</div>
                 </div>
             </div>
@@ -441,7 +449,7 @@
             appId: FB_APP_ID,
             autoLogAppEvents: true,
             xfbml: true,
-            version: 'v20.0'
+            version: @json($graphVersion)
         });
     };
 

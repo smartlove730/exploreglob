@@ -16,10 +16,22 @@ class WhatsappApiController extends Controller
 {
     public function sendTemplate(Request $request)
     {
+        $validToken = (string) config('services.whatsapp.api_token');
+        if ($validToken === '') {
+            return response()->json(['success' => false, 'error' => 'WhatsApp API access is not configured.'], 503);
+        }
+
+        $providedToken = $request->bearerToken()
+            ?: $request->header('X-WhatsApp-API-Key')
+            ?: $request->input('token');
+        if (!$providedToken || !hash_equals($validToken, (string) $providedToken)) {
+            return response()->json(['success' => false, 'error' => 'Unauthorized access.'], 401);
+        }
+
         $validator = Validator::make($request->all(), [
-            'token' => 'required|string',
             'template_id' => 'required|exists:whatsapp_templates,id',
             'number' => 'required|string',
+            'opted_in' => 'required|accepted',
             'file' => 'nullable|string',
             'name' => 'nullable|string',
             'otp' => 'nullable|string'
@@ -29,12 +41,10 @@ class WhatsappApiController extends Controller
             return response()->json(['success' => false, 'errors' => $validator->errors()], 422);
         }
 
-        $validToken = env('NUMEROLOGY_API_TOKEN', 'numerology_secure_token_12345');
-        if ($request->token !== $validToken) {
-            return response()->json(['success' => false, 'error' => 'Unauthorized access. Invalid token.'], 401);
-        }
-
         $template = WhatsappTemplate::find($request->template_id);
+        if (strtolower((string) $template->status) !== 'approved') {
+            return response()->json(['success' => false, 'error' => 'Only approved WhatsApp templates can be sent.'], 422);
+        }
         $account = $template->account;
 
         if (!$account) {
@@ -62,8 +72,10 @@ class WhatsappApiController extends Controller
             'phone_number' => $cleanNumber,
         ], [
             'name' => $request->filled('name') ? $request->name : 'API Contact',
-            'opted_in' => true,
+            'opted_in' => false,
         ]);
+
+        $contact->update(['opted_in' => true]);
 
         // If contact exists but was default, update it
         if ($request->filled('name') && $contact->name === 'API Contact') {

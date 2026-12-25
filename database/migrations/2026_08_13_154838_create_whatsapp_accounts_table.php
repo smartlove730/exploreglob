@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('phone_number_id')->nullable();
             $table->text('access_token')->nullable();
             $table->string('webhook_verify_token')->nullable();
-            $table->string('api_version', 10)->default('v20.0');
+            $table->string('api_version', 10)->default('v26.0');
             
             // Auto-reply Settings
             $table->boolean('auto_reply_enabled')->default(false);

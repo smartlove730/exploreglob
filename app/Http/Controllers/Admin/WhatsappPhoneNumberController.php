@@ -54,13 +54,16 @@ class WhatsappPhoneNumberController extends Controller
         }
 
         // Meta Embedded Signup config
-        $facebookAppId = config('services.whatsapp.app_id', config('services.facebook.app_id'));
+        $facebookAppId = config('services.whatsapp.app_id');
         $whatsappConfigId = config('services.whatsapp.config_id');
-        $graphVersion = $account->api_version ?? 'v20.0';
+        $graphVersion = $account->api_version ?? config('services.whatsapp.graph_version', 'v26.0');
+        $embeddedSignupConfigured = filled($facebookAppId)
+            && filled(config('services.whatsapp.app_secret'))
+            && filled($whatsappConfigId);
 
         return view('admin.whatsapp.phone-numbers', compact(
             'account', 'phoneNumber', 'businessProfile', 'hasNumber', 'canRegister',
-            'facebookAppId', 'whatsappConfigId', 'graphVersion'
+            'facebookAppId', 'whatsappConfigId', 'graphVersion', 'embeddedSignupConfigured'
         ));
     }
 
@@ -85,6 +88,7 @@ class WhatsappPhoneNumberController extends Controller
 
         $user = Auth::user();
         $account = $user->whatsappAccount;
+        $graphVersion = $account?->api_version ?? config('services.whatsapp.graph_version', 'v26.0');
 
         // Enforce 1 number per account
         if ($account) {
@@ -98,12 +102,17 @@ class WhatsappPhoneNumberController extends Controller
         }
 
         // Step 1: Exchange the code for a long-lived access token
-        $appId = config('services.whatsapp.app_id', config('services.facebook.app_id'));
-        $appSecret = config('services.whatsapp.app_secret', config('services.facebook.app_secret'));
-        $redirectUri = config('services.facebook.redirect_uri');
+        $appId = config('services.whatsapp.app_id');
+        $appSecret = config('services.whatsapp.app_secret');
+        if (!$appId || !$appSecret || !config('services.whatsapp.config_id')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Embedded Signup is not configured. Add the WhatsApp app ID, app secret, and configuration ID to the environment first.',
+            ], 503);
+        }
 
         try {
-            $tokenResponse = Http::get('https://graph.facebook.com/v20.0/oauth/access_token', [
+            $tokenResponse = Http::get("https://graph.facebook.com/{$graphVersion}/oauth/access_token", [
                 'client_id' => $appId,
                 'client_secret' => $appSecret,
                 'code' => $request->code,
@@ -138,8 +147,8 @@ class WhatsappPhoneNumberController extends Controller
                 'business_account_id' => $wabaId,
                 'phone_number_id' => $phoneNumberId,
                 'access_token' => $accessToken,
-                'webhook_verify_token' => 'postzy_' . bin2hex(random_bytes(8)),
-                'api_version' => 'v20.0',
+                'webhook_verify_token' => 'rankly_wa_' . bin2hex(random_bytes(24)),
+                'api_version' => $graphVersion,
             ]);
         } else {
             $account->update([
@@ -153,7 +162,7 @@ class WhatsappPhoneNumberController extends Controller
         if ($wabaId) {
             try {
                 $subResponse = Http::withToken($accessToken)->post(
-                    "https://graph.facebook.com/v20.0/{$wabaId}/subscribed_apps"
+                    "https://graph.facebook.com/{$graphVersion}/{$wabaId}/subscribed_apps"
                 );
                 Log::info('WABA webhook subscription', ['response' => $subResponse->json()]);
             } catch (\Throwable $e) {
@@ -195,7 +204,7 @@ class WhatsappPhoneNumberController extends Controller
             try {
                 $pin = sprintf('%06d', random_int(100000, 999999));
                 $this->whatsappService->registerPhoneNumber($account, $phoneNumberId, $pin);
-                Log::info('Phone number registered for Cloud API', ['phone_number_id' => $phoneNumberId, 'pin' => $pin]);
+                Log::info('Phone number registered for Cloud API', ['phone_number_id' => $phoneNumberId]);
             } catch (\Throwable $e) {
                 Log::warning('Cloud API registration call failed (may already be registered)', ['error' => $e->getMessage()]);
             }
@@ -234,7 +243,7 @@ class WhatsappPhoneNumberController extends Controller
                         try {
                             $pin = sprintf('%06d', random_int(100000, 999999));
                             $this->whatsappService->registerPhoneNumber($account, $pid, $pin);
-                            Log::info('Phone number registered for Cloud API fallback', ['phone_number_id' => $pid, 'pin' => $pin]);
+                            Log::info('Phone number registered for Cloud API fallback', ['phone_number_id' => $pid]);
                         } catch (\Throwable $e) {
                             Log::warning('Cloud API registration call failed', ['error' => $e->getMessage()]);
                         }

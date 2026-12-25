@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\WhatsappAccount;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class WhatsappSettingsController extends Controller
 {
@@ -43,6 +44,8 @@ class WhatsappSettingsController extends Controller
         $data['auto_reply_enabled'] = $request->has('auto_reply_enabled');
         $data['notify_email_enabled'] = $request->has('notify_email_enabled');
         $data['notify_events'] = $request->input('notify_events', []);
+        $data['api_version'] = $data['api_version'] ?? config('services.whatsapp.graph_version', 'v26.0');
+        $data['webhook_verify_token'] = $data['webhook_verify_token'] ?: 'rankly_wa_' . Str::random(48);
         
         // Process business hours - convert checkbox 'closed' values to proper booleans
         if ($request->has('business_hours')) {

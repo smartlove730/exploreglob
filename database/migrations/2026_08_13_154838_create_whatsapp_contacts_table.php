@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('name')->nullable();
             $table->string('phone_number');
-            $table->boolean('opted_in')->default(true);
+            $table->boolean('opted_in')->default(false);
             $table->timestamp('last_message_at')->nullable();
             $table->timestamps();
         

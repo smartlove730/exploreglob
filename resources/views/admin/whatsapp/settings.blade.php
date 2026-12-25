@@ -93,7 +93,7 @@
                         <div class="col-md-8">
                             <label class="form-label fw-semibold">Webhook URL</label>
                             <div class="input-group">
-                                <input type="text" class="form-control bg-light" value="{{ url('/whatsapp/message/recieved') }}" readonly>
+                                <input type="text" class="form-control bg-light" value="{{ url('/whatsapp/webhook') }}" readonly>
                                 <button class="btn btn-outline-secondary" type="button" title="Copy URL">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                                 </button>
@@ -102,17 +102,17 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-semibold">Webhook Verify Token</label>
-                            <input type="text" name="webhook_verify_token" class="form-control" value="{{ old('webhook_verify_token', $settings->webhook_verify_token) ?? 'random_string_token_12345' }}">
+                            <input type="text" name="webhook_verify_token" class="form-control" value="{{ old('webhook_verify_token', $settings->webhook_verify_token) }}">
                         </div>
                     </div>
                     
                     <div class="mb-4 w-25">
                         <label class="form-label fw-semibold">Graph API Version</label>
                         <select class="form-select" name="api_version">
-                            <option value="v20.0" {{ old('api_version', $settings->api_version) == 'v20.0' ? 'selected' : '' }}>v20.0 (Latest)</option>
-                            <option value="v19.0" {{ old('api_version', $settings->api_version) == 'v19.0' ? 'selected' : '' }}>v19.0</option>
-                            <option value="v18.0" {{ old('api_version', $settings->api_version) == 'v18.0' ? 'selected' : '' }}>v18.0</option>
-                            <option value="v17.0" {{ old('api_version', $settings->api_version) == 'v17.0' ? 'selected' : '' }}>v17.0</option>
+                            <option value="v26.0" {{ old('api_version', $settings->api_version ?? 'v26.0') == 'v26.0' ? 'selected' : '' }}>v26.0 (Current)</option>
+                            <option value="v25.0" {{ old('api_version', $settings->api_version) == 'v25.0' ? 'selected' : '' }}>v25.0</option>
+                            <option value="v24.0" {{ old('api_version', $settings->api_version) == 'v24.0' ? 'selected' : '' }}>v24.0</option>
+                            <option value="v23.0" {{ old('api_version', $settings->api_version) == 'v23.0' ? 'selected' : '' }}>v23.0</option>
                         </select>
                     </div>
                     
