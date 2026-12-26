@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
-use App\Models\WhatsappPhoneNumber;
 use App\Events\WhatsappMessageReceived;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -21,7 +20,7 @@ class WhatsappFrontendController extends Controller
         $conversations = WhatsappConversation::whereHas('phoneNumber.account', function($query) use ($userId) {
                 $query->where('user_id', $userId);
             })
-            ->with(['contact', 'messages' => function($query) {
+            ->with(['contact', 'phoneNumber:id,status,phone_number', 'messages' => function($query) {
                 $query->latest()->limit(1);
             }])
             ->withCount(['messages as unread_count' => function($query) {
@@ -43,6 +42,11 @@ class WhatsappFrontendController extends Controller
             ->with('contact', 'phoneNumber')
             ->findOrFail($conversationId);
             
+        $phone = $conversation->phoneNumber;
+        $canSend = $phone->canSend();
+        $account = $phone->account;
+        $phone->unsetRelation('account');
+
         // Mark unread inbound messages as read
         $unreadMessages = WhatsappMessage::where('whatsapp_conversation_id', $conversationId)
             ->where('direction', 'inbound')
@@ -53,9 +57,8 @@ class WhatsappFrontendController extends Controller
             WhatsappMessage::whereIn('id', $unreadMessages->pluck('id'))->update(['status' => 'read']);
             
             // Optionally, we could send a Read Receipt to WhatsApp Meta API here
-            $account = $conversation->phoneNumber->account;
             foreach($unreadMessages as $msg) {
-                if ($msg->whatsapp_message_id) {
+                if ($canSend && $msg->whatsapp_message_id) {
                     try {
                         Http::withToken($account->access_token)
                             ->post("https://graph.facebook.com/{$account->api_version}/{$conversation->phoneNumber->phone_number_id}/messages", [
@@ -87,6 +90,7 @@ class WhatsappFrontendController extends Controller
         return response()->json([
             'conversation' => $conversation,
             'messages' => $messages,
+            'can_send_from_number' => $canSend,
             'is_within_24_hours' => $isWithin24Hours
         ]);
     }
@@ -105,6 +109,10 @@ class WhatsappFrontendController extends Controller
             ->with('phoneNumber.account', 'contact')
             ->findOrFail($conversationId);
             
+        if (!$conversation->phoneNumber->canSend()) {
+            return response()->json(['success' => false, 'error' => 'Reconnect this number to reply.'], 403);
+        }
+
         $account = $conversation->phoneNumber->account;
         $contact = $conversation->contact;
         
@@ -196,6 +204,10 @@ class WhatsappFrontendController extends Controller
             ->with('phoneNumber.account', 'contact')
             ->findOrFail($conversationId);
             
+        if (!$conversation->phoneNumber->canSend()) {
+            return response()->json(['success' => false, 'error' => 'Reconnect this number to reply.'], 403);
+        }
+
         $account = $conversation->phoneNumber->account;
         $message = WhatsappMessage::where('whatsapp_conversation_id', $conversationId)
             ->findOrFail($request->input('message_id'));

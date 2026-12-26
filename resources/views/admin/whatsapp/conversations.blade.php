@@ -704,6 +704,13 @@
                             </div>
                         `;
                         
+                        if (conv.phone_number?.status === 'DISCONNECTED') {
+                            const label = document.createElement('small');
+                            label.className = 'd-block text-muted';
+                            label.textContent = conv.phone_number.phone_number + ' · Disconnected';
+                            div.querySelector('.wa-contact-info').appendChild(label);
+                        }
+
                         div.addEventListener('click', () => openConversation(conv.id, contact.name, contact.phone_number, color, initials));
                         list.appendChild(div);
                     });
@@ -734,6 +741,7 @@
             fetch(`{{ url('admin/whatsapp/api/conversations') }}/${id}/messages`)
                 .then(res => res.json())
                 .then(data => {
+                    if (activeConversationId !== id) return;
                     const list = document.getElementById('messages-list');
                     
                     list.innerHTML = '';
@@ -823,12 +831,13 @@
                             reactionPickerHtml += `<button onclick="sendReaction(${msg.id}, '${emoji}')">${emoji}</button>`;
                         });
                         reactionPickerHtml += '</div>';
+                        if (!data.can_send_from_number) reactionPickerHtml = '';
                         
                         const wrapperDir = isOut ? 'out' : 'in';
                         const marginBottom = msg.reaction_emoji ? 'margin-bottom: 14px;' : '';
                         
                         html += `
-                            <div class="wa-msg-wrapper ${wrapperDir}" style="${marginBottom}" onmouseenter="this.querySelector('.wa-reaction-picker').classList.add('show')" onmouseleave="this.querySelector('.wa-reaction-picker').classList.remove('show')">
+                            <div class="wa-msg-wrapper ${wrapperDir}" style="${marginBottom}" onmouseenter="this.querySelector('.wa-reaction-picker')?.classList.add('show')" onmouseleave="this.querySelector('.wa-reaction-picker')?.classList.remove('show')">
                                 ${reactionPickerHtml}
                                 <div class="wa-msg ${isOut ? 'wa-msg-out' : 'wa-msg-in'}" data-msg-id="${msg.id}">
                                     ${msgContentHtml}
@@ -850,7 +859,8 @@
                     const attachBtn = document.getElementById('attach-btn');
                     const warningLabel = document.getElementById('wa-24h-warning');
                     
-                    if (data.is_within_24_hours) {
+                    document.getElementById('emoji-btn').disabled = !data.can_send_from_number;
+                    if (data.can_send_from_number && data.is_within_24_hours) {
                         messageInput.disabled = false;
                         sendBtn.disabled = false;
                         attachBtn.disabled = false;
@@ -863,8 +873,10 @@
                         messageInput.disabled = true;
                         sendBtn.disabled = true;
                         attachBtn.disabled = true;
-                        messageInput.placeholder = 'Messaging disabled (24h window closed)';
-                        warningLabel.innerText = 'The 24-hour window has closed. You cannot send free-form messages to this user.';
+                        messageInput.placeholder = data.can_send_from_number ? 'Messaging disabled (24h window closed)' : 'Read-only conversation';
+                        warningLabel.innerText = data.can_send_from_number
+                            ? 'The 24-hour window has closed. You cannot send free-form messages to this user.'
+                            : 'Reconnect ' + data.conversation.phone_number.phone_number + ' to reply. Your message history is saved.';
                         warningLabel.style.display = 'block';
                         warningLabel.style.backgroundColor = '#fff3cd';
                         warningLabel.style.color = '#856404';

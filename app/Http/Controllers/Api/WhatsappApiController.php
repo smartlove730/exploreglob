@@ -51,16 +51,9 @@ class WhatsappApiController extends Controller
             return response()->json(['success' => false, 'error' => 'No WhatsApp account found for this template.'], 404);
         }
 
+        $phoneNumberModel = $account->currentPhoneNumber();
         $phoneNumberId = $account->phone_number_id;
-        $phoneNumberModel = $account->phoneNumbers()->where('phone_number_id', $phoneNumberId)->first();
-        if (!$phoneNumberModel) {
-            $phoneNumberModel = $account->phoneNumbers()->first();
-            if ($phoneNumberModel) {
-                $phoneNumberId = $phoneNumberModel->phone_number_id;
-            }
-        }
-
-        if (!$phoneNumberId || !$phoneNumberModel) {
+        if (!$phoneNumberModel?->canSend()) {
             return response()->json(['success' => false, 'error' => 'No phone number configured for this account.'], 400);
         }
 

@@ -61,8 +61,8 @@
                         </li>
                     </ul>
 
-                    <a href="{{ route('register') }}" class="btn {{ $isFeatured ? 'btn-primary' : 'btn-outline-primary' }} w-100 py-2">
-                        Get Started with {{ $plan->name }}
+                    <a href="{{ route('marketing.contact') }}" class="btn {{ $isFeatured ? 'btn-primary' : 'btn-outline-primary' }} w-100 py-2">
+                        Ask about {{ $plan->name }}
                     </a>
                 </div>
             </div>

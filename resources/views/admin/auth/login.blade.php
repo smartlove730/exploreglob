@@ -24,6 +24,7 @@
       </div>
       <div class="mb-3">
         <button class="btn btn-primary">Login</button>
+        <a class="btn btn-link" href="{{ route('marketing.home') }}">Back to home</a>
       </div>
     </form>
   </div>

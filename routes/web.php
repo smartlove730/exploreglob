@@ -11,10 +11,27 @@ use App\Http\Controllers\Admin\WhatsappSettingsController;
 use App\Http\Controllers\Admin\WhatsappTemplateController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\WhatsappController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect()->route('admin.whatsapp.dashboard'))->name('marketing.home');
+Route::controller(MarketingController::class)->name('marketing.')->group(function () {
+    Route::get('/', 'home')->name('home');
+    Route::get('/features', 'features')->name('features');
+    Route::get('/pricing', 'pricing')->name('pricing');
+    Route::get('/about', 'about')->name('about');
+    Route::get('/contact', 'contact')->name('contact');
+    Route::post('/contact', 'sendContact')->middleware('throttle:contact-form')->name('contact.send');
+    Route::get('/privacy-policy', 'privacy')->name('privacy');
+    Route::get('/terms-and-conditions', 'terms')->name('terms');
+    Route::get('/data-deletion-instructions', 'dataDeletion')->name('data-deletion');
+});
+
+Route::permanentRedirect('/policy', '/privacy-policy')->name('policy');
+Route::permanentRedirect('/terms', '/terms-and-conditions')->name('terms');
+Route::permanentRedirect('/data-deletion', '/data-deletion-instructions')->name('data-deletion');
+Route::permanentRedirect('/about-us', '/about')->name('about.alternate');
+
 Route::redirect('/app/settings', '/admin/whatsapp/settings')->name('legacy.whatsapp.settings');
 
 Route::middleware('guest')->group(function () {
@@ -47,12 +64,13 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::get('/phone-numbers', [WhatsappPhoneNumberController::class, 'index'])->name('phone-numbers');
         Route::post('/phone-numbers/embedded-signup', [WhatsappPhoneNumberController::class, 'embeddedSignup'])->name('phone-numbers.embedded-signup');
         Route::post('/phone-numbers/sync', [WhatsappPhoneNumberController::class, 'syncStatus'])->name('phone-numbers.sync');
+        Route::post('/phone-numbers/connect-inbox', [WhatsappPhoneNumberController::class, 'connectInbox'])->middleware('throttle:5,1')->name('phone-numbers.connect-inbox');
         Route::post('/phone-numbers/disconnect', [WhatsappPhoneNumberController::class, 'disconnect'])->name('phone-numbers.disconnect');
         Route::put('/phone-numbers/profile', [WhatsappPhoneNumberController::class, 'updateProfile'])->name('phone-numbers.profile.update');
         Route::post('/phone-numbers/activate', [WhatsappPhoneNumberController::class, 'activatePhone'])->middleware('throttle:5,1')->name('phone-numbers.activate');
         Route::post('/phone-numbers/register', [WhatsappPhoneNumberController::class, 'register'])->name('phone-numbers.register');
-        Route::post('/phone-numbers/request-code', [WhatsappPhoneNumberController::class, 'requestCode'])->name('phone-numbers.request-code');
-        Route::post('/phone-numbers/verify-code', [WhatsappPhoneNumberController::class, 'verifyCode'])->name('phone-numbers.verify-code');
+        Route::post('/phone-numbers/request-code', [WhatsappPhoneNumberController::class, 'requestCode'])->middleware('throttle:5,1')->name('phone-numbers.request-code');
+        Route::post('/phone-numbers/verify-code', [WhatsappPhoneNumberController::class, 'verifyCode'])->middleware('throttle:5,1')->name('phone-numbers.verify-code');
 
         Route::get('/templates', [WhatsappTemplateController::class, 'index'])->name('templates');
         Route::get('/templates/create', [WhatsappTemplateController::class, 'create'])->name('templates.create');

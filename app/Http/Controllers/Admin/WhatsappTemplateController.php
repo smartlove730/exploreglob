@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappTemplate;
+use App\Services\WhatsappCloudApiService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -127,7 +128,7 @@ class WhatsappTemplateController extends Controller
         ]);
     }
     
-    public function store(Request $request)
+    public function store(Request $request, WhatsappCloudApiService $waService)
     {
         $account = WhatsappAccount::where('user_id', auth()->id())->firstOrFail();
         
@@ -156,6 +157,10 @@ class WhatsappTemplateController extends Controller
             'buttons' => 'nullable|array',
         ]);
         
+        if ($error = $waService->businessAccountError($account)) {
+            return response()->json(['success' => false, 'error' => $error], 422);
+        }
+
         $components = [];
         
         if ($validated['category'] === 'AUTHENTICATION') {
@@ -202,7 +207,6 @@ class WhatsappTemplateController extends Controller
                 } elseif (in_array($validated['header_type'], ['image', 'video', 'document'])) {
                     if ($request->hasFile('header_media')) {
                         $file = $request->file('header_media');
-                        $waService = app(\App\Services\WhatsappCloudApiService::class);
                         try {
                             $handle = $waService->uploadTemplateMedia($account, $file->getPathname(), $file->getMimeType());
                             $headerComponent['example'] = [
@@ -266,10 +270,10 @@ class WhatsappTemplateController extends Controller
                     'name' => $validated['name'],
                     'category' => $validated['category'],
                     'language' => $validated['language'],
-                    'header_type' => $validated['header_type'],
-                    'header_content' => $validated['header_content'],
+                    'header_type' => $validated['header_type'] ?? 'none',
+                    'header_content' => $validated['header_content'] ?? null,
                     'body' => $validated['body'],
-                    'footer' => $validated['footer'],
+                    'footer' => $validated['footer'] ?? null,
                     'buttons' => $validated['buttons'] ?? null,
                     'status' => 'pending',
                 ]);
@@ -286,8 +290,11 @@ class WhatsappTemplateController extends Controller
                 $errorMsg .= ' - Details: ' . $result['error']['error_data']['details'];
             }
             
-            Log::error('Meta API Error Response: ' . json_encode($result));
-            return response()->json(['success' => false, 'error' => $errorMsg, 'meta_response' => $result], 400);
+            Log::warning('Meta template submission rejected.', [
+                'code' => $result['error']['code'] ?? null,
+                'subcode' => $result['error']['error_subcode'] ?? null,
+            ]);
+            return response()->json(['success' => false, 'error' => $errorMsg], 400);
             
         } catch (\Exception $e) {
             Log::error('Template creation failed: ' . $e->getMessage());

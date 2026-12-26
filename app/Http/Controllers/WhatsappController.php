@@ -215,15 +215,20 @@ class WhatsappController extends Controller
                     
                     if ($account) {
                         // Get or create Phone Number record
-                        $phoneNumber = \App\Models\WhatsappPhoneNumber::firstOrCreate(
+                        $phoneNumber = WhatsappPhoneNumber::firstOrCreate(
                             ['phone_number_id' => $phoneNumberId],
                             [
-                                'whatsapp_account_id' => $account->id, 
+                                'whatsapp_account_id' => $account->id,
+                                'status' => 'CONNECTED',
                                 'phone_number' => $displayPhoneNumber ?? $phoneNumberId,
                                 'display_name' => $displayPhoneNumber ?? $phoneNumberId,
                             ]
                         );
                         
+                        if ($phoneNumber->whatsapp_account_id !== $account->id || strtoupper($phoneNumber->status) === 'DISCONNECTED') {
+                            return response('EVENT_RECEIVED', 200);
+                        }
+
                         // Get or create Contact
                         $contact = \App\Models\WhatsappContact::firstOrCreate(
                             ['user_id' => $account->user_id, 'phone_number' => $from],

@@ -16,8 +16,8 @@
                 Rankly empowers creators and marketing teams to schedule Facebook, Instagram, and WhatsApp campaigns with AI-crafted captions, smart queuing, and unified analytics.
             </p>
             <div class="d-flex flex-wrap gap-3 justify-content-center">
-                <a href="{{ route('register') }}" class="btn btn-light btn-lg">
-                    Start Free Trial &rarr;
+                <a href="{{ route('marketing.features') }}" class="btn btn-light btn-lg">
+                    Explore Features &rarr;
                 </a>
                 <a href="{{ route('marketing.pricing') }}" class="btn btn-outline-glass btn-lg">
                     View Pricing Plans
@@ -69,9 +69,8 @@
 <div class="container my-5 py-3">
     <div class="p-5 rounded-4 text-center text-white position-relative overflow-hidden" style="background: var(--pz-gradient-primary); box-shadow: var(--pz-shadow-xl);">
         <div class="position-relative" style="z-index: 2;">
-            <h2 class="fw-bold mb-3">Ready to Supercharge Your Social Media?</h2>
-            <p class="lead opacity-90 mb-4 mx-auto" style="max-width: 580px;">Join thousands of publishers creating and scheduling content smarter with Rankly.</p>
-            <a href="{{ route('register') }}" class="btn btn-light btn-lg px-4">Create Free Account &rarr;</a>
+            <h2 class="fw-bold mb-3">Interested in getting started?</h2>
+            <a href="{{ route('marketing.contact') }}" class="btn btn-light btn-lg px-4">Contact Us &rarr;</a>
         </div>
     </div>
 </div>

@@ -8,6 +8,7 @@ use App\Models\WhatsappPhoneNumber;
 use App\Services\WhatsappCloudApiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -25,11 +26,12 @@ class WhatsappPhoneNumberController extends Controller
         $account = Auth::user()->whatsappAccount;
         $phoneNumber = null;
         $businessProfile = null;
+        $codeVerified = null;
         $hasNumber = false;
         $canRegister = true;
 
         if ($account) {
-            $phoneNumber = WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first();
+            $phoneNumber = $account->currentPhoneNumber();
             
             if ($phoneNumber) {
                 $hasNumber = true;
@@ -38,6 +40,9 @@ class WhatsappPhoneNumberController extends Controller
                 // Try to sync latest status from Meta API
                 try {
                     $details = $this->whatsappService->getPhoneNumberDetails($account, $phoneNumber->phone_number_id);
+                    if (isset($details['code_verification_status'])) {
+                        $codeVerified = strtoupper($details['code_verification_status']) === 'VERIFIED';
+                    }
                     $phoneNumber->update([
                         'quality_rating' => $details['quality_rating'] ?? $phoneNumber->quality_rating,
                         'status' => $details['status'] ?? $phoneNumber->status,
@@ -63,7 +68,7 @@ class WhatsappPhoneNumberController extends Controller
 
         return view('admin.whatsapp.phone-numbers', compact(
             'account', 'phoneNumber', 'businessProfile', 'hasNumber', 'canRegister',
-            'facebookAppId', 'whatsappConfigId', 'graphVersion', 'embeddedSignupConfigured'
+            'facebookAppId', 'whatsappConfigId', 'graphVersion', 'embeddedSignupConfigured', 'codeVerified'
         ));
     }
 
@@ -88,10 +93,14 @@ class WhatsappPhoneNumberController extends Controller
 
         $user = Auth::user();
         $account = $user->whatsappAccount;
-        if ($account && WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->exists()) {
+        if ($account?->use_embedded_signup === false) {
+            return response()->json(['success' => false, 'message' => 'Embedded Signup is disabled.'], 422);
+        }
+        if ($account?->currentPhoneNumber()) {
             return response()->json(['success' => false, 'message' => 'Your account already has a registered number.'], 422);
         }
-        if (WhatsappPhoneNumber::where('phone_number_id', $data['phone_number_id'])->exists()) {
+        if (WhatsappPhoneNumber::where('phone_number_id', $data['phone_number_id'])
+            ->where('whatsapp_account_id', '!=', $account?->id)->exists()) {
             return response()->json(['success' => false, 'message' => 'This number is already connected.'], 422);
         }
 
@@ -150,7 +159,7 @@ class WhatsappPhoneNumberController extends Controller
             }
 
             $status = strtoupper($phone['status'] ?? 'PENDING') === 'CONNECTED' ? 'CONNECTED' : 'PENDING';
-            $number = \Illuminate\Support\Facades\DB::transaction(function () use ($account, $user, $data, $token, $version, $phone, $status) {
+            $number = DB::transaction(function () use ($account, $user, $data, $token, $version, $phone, $status) {
                 $attributes = [
                     'business_account_id' => $data['waba_id'],
                     'phone_number_id' => $data['phone_number_id'],
@@ -165,9 +174,7 @@ class WhatsappPhoneNumberController extends Controller
                         'webhook_verify_token' => 'rankly_wa_' . bin2hex(random_bytes(24)),
                     ]));
                 }
-                return WhatsappPhoneNumber::create([
-                    'whatsapp_account_id' => $account->id,
-                    'phone_number_id' => $data['phone_number_id'],
+                return $account->phoneNumbers()->updateOrCreate(['phone_number_id' => $data['phone_number_id']], [
                     'phone_number' => $phone['display_phone_number'] ?? $data['phone_number_id'],
                     'display_name' => $phone['verified_name'] ?? $phone['display_phone_number'] ?? $data['phone_number_id'],
                     'quality_rating' => $phone['quality_rating'] ?? 'UNKNOWN',
@@ -195,15 +202,18 @@ class WhatsappPhoneNumberController extends Controller
     {
         $data = $request->validate(['pin' => ['required', 'string', 'regex:/^\d{6}$/']]);
         $account = Auth::user()->whatsappAccount;
-        $phone = $account ? WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first() : null;
+        $phone = $account?->currentPhoneNumber();
         if (!$phone || !$account->access_token) {
             return response()->json(['success' => false, 'message' => 'Connect a business account and phone first.'], 422);
         }
-        if (strtoupper($phone->status) === 'CONNECTED') {
+        if ($phone->canSend()) {
             return response()->json(['success' => false, 'message' => 'This phone is already connected.'], 422);
         }
         try {
-            $this->whatsappService->registerPhoneNumber($account, $phone->phone_number_id, $data['pin']);
+            $result = $this->whatsappService->registerPhoneNumber($account, $phone->phone_number_id, $data['pin']);
+            if (empty($result['success'])) {
+                return response()->json(['success' => false, 'message' => 'Meta did not confirm registration. Check the phone status.'], 422);
+            }
             $phone->update(['status' => 'CONNECTED']);
             return response()->json(['success' => true, 'message' => 'Phone registration completed.']);
         } catch (\Throwable $e) {
@@ -212,6 +222,22 @@ class WhatsappPhoneNumberController extends Controller
         }
     }
 
+
+    public function connectInbox(Request $request)
+    {
+        $account = $request->user()->whatsappAccount;
+        if (!$account?->currentPhoneNumber()?->canSend()) {
+            return back()->with('error', 'Connect a WhatsApp phone number first.');
+        }
+        if ($error = $this->whatsappService->businessAccountError($account)) {
+            return back()->with('error', $error);
+        }
+        if ($error = $this->whatsappService->connectInbox($account)) {
+            return back()->with('error', $error);
+        }
+
+        return back()->with('success', 'Meta confirmed the inbox subscription. Send a new WhatsApp message to test delivery.');
+    }
 
     /**
      * Sync phone number status from Meta API
@@ -223,10 +249,10 @@ class WhatsappPhoneNumberController extends Controller
             return response()->json(['success' => false, 'message' => 'WhatsApp account not configured.'], 422);
         }
 
-        $phoneNumber = WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first();
+        $phoneNumber = $account->currentPhoneNumber();
 
         // If no phone number in DB yet, try to fetch from WABA
-        if (!$phoneNumber && $account->business_account_id) {
+        if (!$phoneNumber && $account->business_account_id && !$account->phoneNumbers()->exists()) {
             try {
                 $numbers = $this->whatsappService->getPhoneNumbers($account);
                 $firstNumber = $numbers['data'][0] ?? null;
@@ -239,7 +265,7 @@ class WhatsappPhoneNumberController extends Controller
                         'phone_number' => $firstNumber['display_phone_number'] ?? $pid,
                         'display_name' => $firstNumber['verified_name'] ?? ($firstNumber['display_phone_number'] ?? $pid),
                         'quality_rating' => $firstNumber['quality_rating'] ?? 'UNKNOWN',
-                        'status' => 'CONNECTED',
+                        'status' => $firstNumber['status'] ?? 'PENDING',
                         'messaging_limit_tier' => $this->extractMessagingTier($firstNumber),
                         'business_profile_name' => $firstNumber['verified_name'] ?? null,
                     ]);
@@ -311,7 +337,7 @@ class WhatsappPhoneNumberController extends Controller
             return back()->with('error', 'WhatsApp account not configured.');
         }
 
-        $phoneNumber = WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first();
+        $phoneNumber = $account->currentPhoneNumber();
         if (!$phoneNumber) {
             return back()->with('error', 'No phone number registered.');
         }
@@ -356,21 +382,35 @@ class WhatsappPhoneNumberController extends Controller
             return response()->json(['success' => false, 'message' => 'WhatsApp account not configured.'], 422);
         }
 
-        $phoneNumber = WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first();
+        $phoneNumber = $account->currentPhoneNumber();
         if (!$phoneNumber) {
             return response()->json(['success' => false, 'message' => 'No phone number to disconnect.'], 422);
         }
 
         try {
-            $this->whatsappService->deregisterPhoneNumber($account, $phoneNumber->phone_number_id);
+            $result = $this->whatsappService->deregisterPhoneNumber($account, $phoneNumber->phone_number_id);
+            $confirmed = !empty($result['success']);
         } catch (\Throwable $e) {
-            Log::warning('Meta deregistration failed (proceeding with local removal)', ['error' => $e->getMessage()]);
+            $confirmed = false;
+            Log::warning('Meta deregistration failed (proceeding with local disconnect)', ['error' => $e->getMessage()]);
         }
 
-        $phoneNumber->delete();
-        $account->update(['phone_number_id' => null]);
+        // Deleting this row would cascade through conversations and messages.
+        DB::transaction(function () use ($phoneNumber, $account) {
+            $phoneNumber->update(['status' => 'DISCONNECTED']);
+            WhatsappAccount::whereKey($account->id)
+                ->where('phone_number_id', $phoneNumber->phone_number_id)
+                ->update(['phone_number_id' => null]);
+            $account->refresh();
+        });
 
-        return response()->json(['success' => true, 'message' => 'Phone number disconnected successfully.']);
+        return response()->json([
+            'success' => true,
+            'meta_confirmed' => $confirmed,
+            'message' => $confirmed
+                ? 'Phone number disconnected successfully.'
+                : 'Disconnected locally. Meta did not confirm deregistration. Check the number in WhatsApp Manager.',
+        ]);
     }
 
     /**
@@ -379,7 +419,7 @@ class WhatsappPhoneNumberController extends Controller
     public function register(Request $request)
     {
         $request->validate([
-            'phone_number_id' => 'required|string|max:255',
+            'phone_number_id' => 'required|string|regex:/^[0-9]{1,32}$/',
         ]);
 
         $account = Auth::user()->whatsappAccount;
@@ -387,35 +427,47 @@ class WhatsappPhoneNumberController extends Controller
             return response()->json(['success' => false, 'message' => 'WhatsApp account not configured.'], 422);
         }
 
-        $existing = WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first();
+        $existing = $account->currentPhoneNumber();
         if ($existing) {
             return response()->json(['success' => false, 'message' => 'Your account already has a registered number.'], 422);
         }
 
         $phoneNumberId = $request->phone_number_id;
+        if (!$account->access_token) {
+            return response()->json(['success' => false, 'message' => 'Save an access token in WhatsApp settings first.'], 422);
+        }
+        if (WhatsappPhoneNumber::where('phone_number_id', $phoneNumberId)
+            ->where('whatsapp_account_id', '!=', $account->id)->exists()) {
+            return response()->json(['success' => false, 'message' => 'This number belongs to another account.'], 422);
+        }
 
         try {
             $phoneData = $this->whatsappService->getPhoneNumberDetails($account, $phoneNumberId);
-            
-            $phoneNumber = WhatsappPhoneNumber::create([
-                'whatsapp_account_id' => $account->id,
-                'phone_number_id' => $phoneNumberId,
-                'phone_number' => $phoneData['display_phone_number'] ?? $phoneNumberId,
-                'display_name' => $phoneData['verified_name'] ?? ($phoneData['display_phone_number'] ?? $phoneNumberId),
-                'quality_rating' => $phoneData['quality_rating'] ?? 'UNKNOWN',
-                'status' => 'PENDING',
-                'messaging_limit_tier' => $this->extractMessagingTier($phoneData),
-            ]);
+            if ((string) ($phoneData['id'] ?? '') !== $phoneNumberId) {
+                return response()->json(['success' => false, 'message' => 'Meta could not confirm the phone number ID.'], 422);
+            }
 
-            $account->update(['phone_number_id' => $phoneNumberId]);
+            $phoneNumber = DB::transaction(function () use ($account, $phoneNumberId, $phoneData) {
+                $phone = $account->phoneNumbers()->updateOrCreate(['phone_number_id' => $phoneNumberId], [
+                    'phone_number' => $phoneData['display_phone_number'] ?? $phoneNumberId,
+                    'display_name' => $phoneData['verified_name'] ?? $phoneData['display_phone_number'] ?? $phoneNumberId,
+                    'quality_rating' => $phoneData['quality_rating'] ?? 'UNKNOWN',
+                    'status' => $phoneData['status'] ?? 'PENDING',
+                    'messaging_limit_tier' => $this->extractMessagingTier($phoneData),
+                ]);
+                $account->update(['phone_number_id' => $phoneNumberId]);
+
+                return $phone;
+            });
 
             return response()->json([
                 'success' => true,
-                'message' => 'Phone number added successfully. Please verify it.',
+                'message' => 'Phone number added.',
                 'phone_number' => $phoneNumber,
             ]);
         } catch (\Throwable $e) {
-            return response()->json(['success' => false, 'message' => 'Failed to add phone number: ' . $e->getMessage()], 422);
+            Log::warning('Manual WhatsApp signup failed.', ['exception_type' => get_class($e)]);
+            return response()->json(['success' => false, 'message' => 'Could not add this number. Check the Meta phone number ID and access token.'], 422);
         }
     }
 
@@ -433,13 +485,16 @@ class WhatsappPhoneNumberController extends Controller
             return response()->json(['success' => false, 'message' => 'WhatsApp account not configured.'], 422);
         }
 
-        $phoneNumber = WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first();
+        $phoneNumber = $account->currentPhoneNumber();
         if (!$phoneNumber) {
             return response()->json(['success' => false, 'message' => 'No phone number registered.'], 422);
         }
 
         try {
-            $this->whatsappService->requestVerificationCode($account, $phoneNumber->phone_number_id, $request->code_method);
+            $result = $this->whatsappService->requestVerificationCode($account, $phoneNumber->phone_number_id, $request->code_method);
+            if (empty($result['success'])) {
+                return response()->json(['success' => false, 'message' => 'Meta did not confirm the code request.'], 422);
+            }
             return response()->json([
                 'success' => true,
                 'message' => 'Verification code requested via ' . $request->code_method,
@@ -455,7 +510,7 @@ class WhatsappPhoneNumberController extends Controller
     public function verifyCode(Request $request)
     {
         $request->validate([
-            'code' => 'required|string|max:10',
+            'code' => 'required|string|regex:/^[0-9]{6}$/',
         ]);
 
         $account = Auth::user()->whatsappAccount;
@@ -463,22 +518,20 @@ class WhatsappPhoneNumberController extends Controller
             return response()->json(['success' => false, 'message' => 'WhatsApp account not configured.'], 422);
         }
 
-        $phoneNumber = WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first();
+        $phoneNumber = $account->currentPhoneNumber();
         if (!$phoneNumber) {
             return response()->json(['success' => false, 'message' => 'No phone number registered.'], 422);
         }
 
         try {
-            $this->whatsappService->verifyCode($account, $phoneNumber->phone_number_id, $request->code);
-            
-            // Register for Cloud API
-            $this->whatsappService->registerPhoneNumber($account, $phoneNumber->phone_number_id);
-
-            $phoneNumber->update(['status' => 'CONNECTED']);
+            $result = $this->whatsappService->verifyCode($account, $phoneNumber->phone_number_id, $request->code);
+            if (empty($result['success'])) {
+                return response()->json(['success' => false, 'message' => 'Meta did not confirm verification.'], 422);
+            }
 
             return response()->json([
                 'success' => true,
-                'message' => 'Phone number verified and connected successfully!',
+                'message' => 'Number verified. Enter your two-step verification PIN to register the phone.',
             ]);
         } catch (\Throwable $e) {
             return response()->json(['success' => false, 'message' => 'Verification failed: ' . $e->getMessage()], 422);

@@ -38,12 +38,11 @@
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('marketing.pricing') ? 'active' : '' }}" href="{{ route('marketing.pricing') }}">Pricing</a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('marketing.about') ? 'active' : '' }}" href="{{ route('marketing.about') }}">About</a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('marketing.contact') ? 'active' : '' }}" href="{{ route('marketing.contact') }}">Contact</a></li>
-                @auth
+                @if(auth()->user()?->isAdmin())
                     <li class="nav-item ms-lg-2"><a class="btn btn-primary btn-sm" href="{{ route('admin.dashboard') }}">Dashboard</a></li>
-                @else
-                    <li class="nav-item"><a class="nav-link" href="{{ route('login') }}">Log in</a></li>
-                    <li class="nav-item ms-lg-2"><a class="btn btn-primary btn-sm" href="{{ route('register') }}">Get Started Free</a></li>
-                @endauth
+                @elseif(auth()->guest())
+                    <li class="nav-item ms-lg-2"><a class="btn btn-primary btn-sm" href="{{ route('login') }}">Log in</a></li>
+                @endif
             </ul>
         </div>
     </div>

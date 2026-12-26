@@ -63,6 +63,93 @@ class WhatsappCloudApiService
         return $this->request('get', $account, "/{$account->business_account_id}/phone_numbers");
     }
 
+    /** A Meta business portfolio ID looks like a WABA ID, but has no phone_numbers edge. */
+    public function businessAccountError(WhatsappAccount $account): ?string
+    {
+        $guidance = 'Check WhatsApp Settings. In Meta → WhatsApp → API Setup, copy the WhatsApp Business Account ID for the selected phone. The business portfolio ID cannot be used here.';
+        if (!preg_match('/^[0-9]{1,32}$/D', (string) $account->business_account_id)) {
+            return $guidance;
+        }
+        if (blank($account->access_token)) {
+            return 'Save an access token in WhatsApp Settings first.';
+        }
+
+        $url = $this->getBaseUrl($account->api_version)."/{$account->business_account_id}/phone_numbers";
+        $query = ['fields' => 'id', 'limit' => 100];
+        for ($page = 0; $page < 20; $page++) {
+            try {
+                $result = Http::withToken($account->access_token)->timeout(12)->get($url, $query);
+            } catch (\Illuminate\Http\Client\ConnectionException) {
+                return 'Could not reach Meta to verify the WhatsApp account. Please retry.';
+            }
+
+            if (!$result->successful() || !is_array($result->json('data'))) {
+                return match ((int) $result->json('error.code')) {
+                    190 => 'Meta rejected the access token. Update it in WhatsApp Settings.',
+                    10, 200 => 'Grant this token whatsapp_business_management access to the WhatsApp account in Meta.',
+                    100 => $guidance.' Also check that the token has access to that account.',
+                    default => 'Meta could not verify the WhatsApp account. Please retry.',
+                };
+            }
+            if (!$account->phone_number_id || collect($result->json('data'))->containsStrict('id', (string) $account->phone_number_id)) {
+                return null;
+            }
+            $after = $result->json('paging.cursors.after');
+            if (!$after || !$result->json('paging.next')) {
+                return 'The selected phone does not belong to this WhatsApp Business Account. '.$guidance;
+            }
+            $query['after'] = $after;
+        }
+
+        return 'Could not locate the selected phone in this WhatsApp Business Account.';
+    }
+
+    /** Subscribe the configured app only after verifying ownership of the phone. */
+    public function connectInbox(WhatsappAccount $account): ?string
+    {
+        $appId = config('services.whatsapp.app_id');
+        $secret = config('services.whatsapp.app_secret');
+        if (!$appId || !$secret) {
+            return 'Configure the WhatsApp app ID and secret before connecting the inbox.';
+        }
+
+        $base = $this->getBaseUrl($account->api_version);
+        $url = "{$base}/{$account->business_account_id}/subscribed_apps";
+        $client = Http::withToken($account->access_token)->timeout(15);
+        $error = 'Meta could not confirm the inbox subscription. Check the app and WhatsApp account permissions.';
+        try {
+            $subscriptions = $client->get($url, ['limit' => 100]);
+            if (!$subscriptions->successful() || !is_array($subscriptions->json('data'))) {
+                return $error;
+            }
+            $subscription = collect($subscriptions->json('data'))->firstWhere('whatsapp_business_api_data.id', (string) $appId);
+            if (!$subscription) {
+                // Meta subscribes the app that issued the access token.
+                $token = Http::withToken($appId.'|'.$secret)->timeout(12)
+                    ->get($base.'/debug_token', ['input_token' => $account->access_token]);
+                if (!$token->successful() || !$token->json('data.is_valid') || $token->json('data.app_id') !== (string) $appId) {
+                    return 'Use an access token issued by the WhatsApp app configured for this panel.';
+                }
+                $result = $client->post($url);
+                if (!$result->successful() || !$result->json('success')) {
+                    return $error;
+                }
+                $subscriptions = $client->get($url, ['limit' => 100]);
+                $subscription = collect($subscriptions->json('data'))->firstWhere('whatsapp_business_api_data.id', (string) $appId);
+            }
+            if (!$subscription) {
+                return $error;
+            }
+            if (isset($subscription['override_callback_uri']) && $subscription['override_callback_uri'] !== route('whatsapp.webhook')) {
+                return 'This WhatsApp account has a different webhook callback configured in Meta. Review it before changing delivery.';
+            }
+        } catch (\Illuminate\Http\Client\ConnectionException) {
+            return 'Could not reach Meta to confirm inbox delivery. Please retry.';
+        }
+
+        return null;
+    }
+
     /**
      * Get a single phone number's details from Meta
      * 
@@ -113,20 +200,15 @@ class WhatsappCloudApiService
      * 
      * @param WhatsappAccount $account
      * @param string $phoneNumberId
-     * @param string|null $pin
+     * @param string $pin
      * @return array
      */
-    public function registerPhoneNumber(WhatsappAccount $account, string $phoneNumberId, string $pin = null): array
+    public function registerPhoneNumber(WhatsappAccount $account, string $phoneNumberId, string $pin): array
     {
-        $data = [
+        return $this->request('post', $account, "/{$phoneNumberId}/register", [
             'messaging_product' => 'whatsapp',
-        ];
-
-        if ($pin) {
-            $data['pin'] = $pin;
-        }
-
-        return $this->request('post', $account, "/{$phoneNumberId}/register", $data);
+            'pin' => $pin,
+        ]);
     }
 
     /**

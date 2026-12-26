@@ -132,13 +132,13 @@
         <h1 class="h3 mb-1">Phone Numbers</h1>
         <p class="text-muted mb-0">
             @if($hasNumber)
-                Your registered WhatsApp Business API phone number.
+                Manage your WhatsApp Business phone number.
             @else
-                Connect your WhatsApp Business number through Meta's secure signup flow.
+                Connect a WhatsApp Business number.
             @endif
         </p>
     </div>
-    @if($canRegister && $embeddedSignupConfigured)
+    @if($canRegister && $embeddedSignupConfigured && $account?->use_embedded_signup !== false)
         <button class="btn wa-btn d-flex align-items-center gap-2" onclick="launchEmbeddedSignup()" id="headerConnectBtn">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path><line x1="12" y1="2" x2="12" y2="10"></line><line x1="8" y1="6" x2="16" y2="6"></line></svg>
             Register Number
@@ -171,7 +171,7 @@
                         Click the button below to open Meta's secure signup flow. Everything — from business verification to phone number registration and OTP — happens inside Meta's popup.
                     </p>
                     <p class="text-muted small mb-4 mx-auto" style="max-width: 520px;">
-                        <strong>Limit:</strong> 1 phone number per account.
+                        <strong>Limit:</strong> 1 active phone number per account.
                     </p>
 
                     @if($embeddedSignupConfigured)
@@ -201,45 +201,14 @@
                 {{-- MANUAL REGISTRATION FLOW --}}
                 <div class="p-4 p-md-5">
                     <h3 class="fw-bold mb-3">Manual Registration</h3>
-                    <p class="text-muted mb-4">You have disabled Embedded Signup in your settings. Follow these steps to manually register your phone number via the Graph API.</p>
-                    
-                    <div class="row g-5">
-                        <div class="col-md-4">
-                            <div class="d-flex mb-3">
-                                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width:32px;height:32px;flex-shrink:0;">1</div>
-                                <div><h6 class="fw-bold mb-1">Add Phone Number ID</h6><p class="text-muted small">Enter the ID from your Meta App Dashboard.</p></div>
-                            </div>
-                            <form id="step1Form" onsubmit="manualRegister(event)">
-                                <input type="text" class="form-control mb-2" id="manualPhoneNumberId" placeholder="Phone Number ID" required>
-                                <button type="submit" class="btn btn-primary w-100" id="step1Btn">Add Number</button>
-                            </form>
+                    <p class="text-muted">Add your Phone Number ID from Meta. If the number is already verified, you can go straight to registration.</p>
+                    <form id="step1Form" onsubmit="manualRegister(event)">
+                        <label for="manualPhoneNumberId" class="form-label">Phone Number ID</label>
+                        <div class="d-flex gap-2">
+                            <input type="text" class="form-control" id="manualPhoneNumberId" inputmode="numeric" pattern="[0-9]{1,32}" value="{{ $account->phone_number_id }}" required>
+                            <button type="submit" class="btn btn-primary text-nowrap" id="step1Btn">Add Number</button>
                         </div>
-                        
-                        <div class="col-md-4">
-                            <div class="d-flex mb-3">
-                                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width:32px;height:32px;flex-shrink:0;">2</div>
-                                <div><h6 class="fw-bold mb-1">Request Verification</h6><p class="text-muted small">Meta will send a code to this number.</p></div>
-                            </div>
-                            <form id="step2Form" onsubmit="manualRequestCode(event)">
-                                <select class="form-select mb-2" id="manualCodeMethod" required>
-                                    <option value="SMS">SMS</option>
-                                    <option value="VOICE">Phone Call (Voice)</option>
-                                </select>
-                                <button type="submit" class="btn btn-primary w-100" id="step2Btn">Request Code</button>
-                            </form>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="d-flex mb-3">
-                                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" style="width:32px;height:32px;flex-shrink:0;">3</div>
-                                <div><h6 class="fw-bold mb-1">Verify Code</h6><p class="text-muted small">Enter the 6-digit code to connect.</p></div>
-                            </div>
-                            <form id="step3Form" onsubmit="manualVerifyCode(event)">
-                                <input type="text" class="form-control mb-2" id="manualCode" placeholder="000000" maxlength="6" required>
-                                <button type="submit" class="btn btn-success w-100" id="step3Btn">Verify & Connect</button>
-                            </form>
-                        </div>
-                    </div>
+                    </form>
                 </div>
             @endif
         </div>
@@ -252,7 +221,7 @@
         <div class="col-xl-6 col-lg-8">
             @php
                 $statusLower = strtolower($phoneNumber->status);
-                $isConnected = in_array($statusLower, ['connected', 'registered']);
+                $isConnected = in_array($statusLower, ['connected', 'registered', 'approved']);
                 $isPending = in_array($statusLower, ['pending', 'pending_review']);
                 $statusClass = $isConnected ? 'status-connected' : ($isPending ? 'status-pending' : 'status-disconnected');
                 $statusLabel = $isConnected ? 'Connected' : ($isPending ? 'Pending' : ucfirst($statusLower));
@@ -324,13 +293,45 @@
                         </div>
                         <div class="col-6">
                             <div class="p-3 bg-light rounded-3">
-                                <div class="text-muted small mb-1">Registered</div>
+                                <div class="text-muted small mb-1">Added</div>
                                 <div class="fw-semibold small">{{ $phoneNumber->created_at->diffForHumans() }}</div>
                             </div>
                         </div>
                     </div>
 
-                    @if($isPending)
+                    @php
+                        $manualPending = !$isConnected && $account->use_embedded_signup === false;
+                    @endphp
+                    @if($isConnected && $account->use_embedded_signup === false)
+                        <form class="mb-3" method="POST" action="{{ route('admin.whatsapp.phone-numbers.connect-inbox') }}">
+                            @csrf
+                            <p class="small text-muted mb-2">Connect the inbox to receive message events for all numbers on this <a href="{{ route('admin.whatsapp.settings') }}">WhatsApp Business Account</a>.</p>
+                            <button type="submit" class="btn btn-outline-primary btn-sm">Connect inbox</button>
+                        </form>
+                    @endif
+                    @if($manualPending && $codeVerified !== true)
+                        <form id="step2Form" class="mb-3" onsubmit="manualRequestCode(event)">
+                            <label for="manualCodeMethod" class="form-label">Verify ownership of this phone</label>
+                            <div class="d-flex gap-2">
+                                <select class="form-select" id="manualCodeMethod">
+                                    <option value="SMS">SMS</option>
+                                    <option value="VOICE">Voice call</option>
+                                </select>
+                                <button type="submit" class="btn btn-primary text-nowrap" id="step2Btn">Request Code</button>
+                            </div>
+                        </form>
+                        <form id="step3Form" class="mb-3" onsubmit="manualVerifyCode(event)">
+                            <label for="manualCode" class="form-label">Six-digit code from Meta</label>
+                            <div class="d-flex gap-2">
+                                <input id="manualCode" class="form-control" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+                                <button type="submit" class="btn btn-primary text-nowrap" id="step3Btn">Verify Code</button>
+                            </div>
+                        </form>
+                    @endif
+                    @if(($manualPending && $codeVerified !== false) || (!$manualPending && $isPending))
+                        @if($manualPending && $codeVerified)
+                            <p class="small text-success">Meta has verified this phone. Complete registration below.</p>
+                        @endif
                         <form id="activatePhoneForm" class="mb-3" autocomplete="off">
                             <label for="activationPin" class="form-label">Two-step verification PIN</label>
                             <div class="d-flex gap-2">
@@ -338,7 +339,7 @@
                                     pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="off">
                                 <button type="submit" class="btn btn-success text-nowrap">Register phone</button>
                             </div>
-                            <p class="small text-muted mt-2">Enter the six-digit PIN you intend to use for this phone's two-step verification.</p>
+                            <p class="small text-muted mt-2">Enter your existing two-step verification PIN or choose one if you haven't set it yet. This is separate from the SMS or voice code.</p>
                             <p id="activationResult" class="small" role="status"></p>
                         </form>
                     @endif
@@ -363,7 +364,7 @@
                     <div class="mb-3"><div class="text-muted small">API Version</div><div class="fw-semibold">{{ $account->api_version }}</div></div>
                     <div class="mb-3"><div class="text-muted small">Access Token</div><div class="fw-semibold text-truncate" style="max-width:250px;">{{ $account->access_token ? '••••••••' . substr($account->access_token, -8) : 'Not set' }}</div></div>
                         <div class="mb-3"><div class="text-muted small">Webhook URL</div><div class="fw-semibold small text-truncate">{{ url('/whatsapp/webhook') }}</div></div>
-                    <div class="text-muted small mt-3 border-top pt-3"><strong>Limit:</strong> 1 phone number per account.<br>To register a different number, disconnect the current one first.</div>
+                    <div class="text-muted small mt-3 border-top pt-3"><strong>Limit:</strong> 1 active phone number per account.<br>To register a different number, disconnect the current one first.</div>
                 </div>
             </div>
         </div>
@@ -420,7 +421,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg>
                 </div>
                 <h5 class="fw-bold mb-2">Disconnect Number?</h5>
-                <p class="text-muted small mb-0">This will deregister your phone number from the WhatsApp Cloud API. You can connect a new one afterwards.</p>
+                <p class="text-muted small mb-0">This will deregister your number from the WhatsApp Cloud API. Your conversations and messages will stay in the inbox. Reconnect the same number to reply.</p>
             </div>
             <div class="modal-footer border-0 justify-content-center pt-0">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -442,12 +443,15 @@
 @endsection
 
 @push('scripts')
+@if($embeddedSignupConfigured && $account?->use_embedded_signup !== false)
 {{-- Facebook JavaScript SDK --}}
 <script async defer crossorigin="anonymous" src="https://connect.facebook.net/en_US/sdk.js"></script>
+@endif
 
 <script>
 (() => {
     const CSRF = document.querySelector('meta[name="csrf-token"]')?.content;
+    @if($embeddedSignupConfigured && $account?->use_embedded_signup !== false)
     const FB_APP_ID = @json($facebookAppId);
     const WA_CONFIG_ID = @json($whatsappConfigId);
 
@@ -610,6 +614,8 @@
         overlay.style.display = 'flex';
     }
 
+    @endif
+
     const activatePhoneForm = document.getElementById('activatePhoneForm');
     if (activatePhoneForm) {
         activatePhoneForm.addEventListener('submit', async (event) => {
@@ -668,7 +674,10 @@
                 headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
             });
             const data = await res.json();
-            if (data.success) { location.reload(); }
+            if (data.success) {
+                if (!data.meta_confirmed) alert(data.message);
+                location.reload();
+            }
             else { alert(data.message); btn.disabled = false; btn.innerHTML = 'Disconnect'; }
         } catch { alert('Network error.'); btn.disabled = false; btn.innerHTML = 'Disconnect'; }
     };
@@ -724,8 +733,8 @@
             });
             const data = await res.json();
             if (data.success) { alert(data.message); location.reload(); }
-            else { alert(data.message); btn.disabled = false; btn.innerHTML = 'Verify & Connect'; }
-        } catch { alert('Network error.'); btn.disabled = false; btn.innerHTML = 'Verify & Connect'; }
+            else { alert(data.message); btn.disabled = false; btn.innerHTML = 'Verify Code'; }
+        } catch { alert('Network error.'); btn.disabled = false; btn.innerHTML = 'Verify Code'; }
     };
 })();
 </script>

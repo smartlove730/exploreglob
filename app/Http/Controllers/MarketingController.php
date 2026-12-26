@@ -11,8 +11,12 @@ use Illuminate\Support\Facades\Mail;
 
 class MarketingController extends Controller
 {
-    public function home()
+    public function home(Request $request)
     {
+        if ($request->user()?->isAdmin()) {
+            return redirect()->route('admin.whatsapp.dashboard');
+        }
+
         return view('marketing.home');
     }
 

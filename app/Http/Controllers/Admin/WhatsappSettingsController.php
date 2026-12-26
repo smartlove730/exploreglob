@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\WhatsappAccount;
+use App\Services\WhatsappCloudApiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -16,7 +17,7 @@ class WhatsappSettingsController extends Controller
         return view('admin.whatsapp.settings', compact('settings'));
     }
 
-    public function update(Request $request)
+    public function update(Request $request, WhatsappCloudApiService $waService)
     {
         $data = $request->validate([
             'business_account_id' => 'nullable|string|max:255',
@@ -40,12 +41,12 @@ class WhatsappSettingsController extends Controller
             'slack_webhook_url' => 'nullable|url|max:255',
         ]);
         
-        $data['use_embedded_signup'] = $request->has('use_embedded_signup');
+        $data['use_embedded_signup'] = $request->boolean('use_embedded_signup');
         $data['auto_reply_enabled'] = $request->has('auto_reply_enabled');
         $data['notify_email_enabled'] = $request->has('notify_email_enabled');
         $data['notify_events'] = $request->input('notify_events', []);
         $data['api_version'] = $data['api_version'] ?? config('services.whatsapp.graph_version', 'v26.0');
-        $data['webhook_verify_token'] = $data['webhook_verify_token'] ?: 'rankly_wa_' . Str::random(48);
+        $data['webhook_verify_token'] = ($data['webhook_verify_token'] ?? null) ?: 'rankly_wa_' . Str::random(48);
         
         // Process business hours - convert checkbox 'closed' values to proper booleans
         if ($request->has('business_hours')) {
@@ -62,6 +63,15 @@ class WhatsappSettingsController extends Controller
         }
 
         $account = Auth::user()->whatsappAccount;
+        $candidate = $account ? clone $account : new WhatsappAccount();
+        $candidate->fill($data);
+        if ($candidate->business_account_id && $candidate->access_token
+            && $candidate->isDirty(['business_account_id', 'phone_number_id', 'access_token', 'api_version'])) {
+            if ($error = $waService->businessAccountError($candidate)) {
+                return back()->withErrors(['business_account_id' => $error])
+                    ->withInput($request->except(['access_token', 'webhook_verify_token']));
+            }
+        }
         
         if ($account) {
             $account->update($data);

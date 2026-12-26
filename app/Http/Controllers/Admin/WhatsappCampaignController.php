@@ -146,11 +146,9 @@ class WhatsappCampaignController extends Controller
         }
 
         // Determine the daily limit based on the connected phone number's tier
-        $phoneNumber = \App\Models\WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)
-            ->whereIn('status', ['connected', 'registered', 'APPROVED'])
-            ->first();
-        if (!$phoneNumber) {
-            $phoneNumber = \App\Models\WhatsappPhoneNumber::where('whatsapp_account_id', $account->id)->first();
+        $phoneNumber = $account->currentPhoneNumber();
+        if (!$phoneNumber?->canSend()) {
+            return response()->json(['success' => false, 'error' => 'Connect a phone number before starting a campaign.'], 422);
         }
 
         $dailyLimit = null; // null means UNLIMITED

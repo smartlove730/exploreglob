@@ -26,6 +26,12 @@ class WhatsappPhoneNumber extends Model
         return $this->belongsTo(WhatsappAccount::class, 'whatsapp_account_id');
     }
 
+    public function canSend(): bool
+    {
+        return in_array(strtoupper($this->status), ['CONNECTED', 'REGISTERED', 'APPROVED'], true)
+            && $this->phone_number_id === $this->account?->phone_number_id;
+    }
+
     public function conversations(): HasMany
     {
         return $this->hasMany(WhatsappConversation::class);

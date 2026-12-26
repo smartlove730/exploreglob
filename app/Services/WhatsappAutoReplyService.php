@@ -226,6 +226,12 @@ class WhatsappAutoReplyService
             sleep($delay);
         }
 
+        // The number may have been disconnected during the reply delay.
+        $phoneNumber = $conversation->phoneNumber()->first();
+        if (!$phoneNumber?->canSend()) {
+            return;
+        }
+
         // Support placeholders in the response
         $responseText = $this->replacePlaceholders($responseText, $contact, $account);
 
@@ -238,9 +244,6 @@ class WhatsappAutoReplyService
             'status' => 'pending',
             'is_auto_reply' => true,
         ]);
-
-        // Get the phone number record for sending
-        $phoneNumber = $conversation->phoneNumber;
 
         // Send via Meta API
         try {

@@ -48,6 +48,14 @@ class WhatsappAccount extends Model
         return $this->hasMany(WhatsappPhoneNumber::class);
     }
 
+    // Historical phone rows stay linked to their conversations after disconnect.
+    public function currentPhoneNumber(): ?WhatsappPhoneNumber
+    {
+        return $this->phone_number_id
+            ? $this->phoneNumbers()->where('phone_number_id', $this->phone_number_id)->first()
+            : null;
+    }
+
     public function templates(): HasMany
     {
         return $this->hasMany(WhatsappTemplate::class);

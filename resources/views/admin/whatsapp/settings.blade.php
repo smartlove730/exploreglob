@@ -68,9 +68,9 @@
 
                     <div class="row mb-4">
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold">Business Account ID</label>
+                            <label class="form-label fw-semibold">WhatsApp Business Account ID (WABA ID)</label>
                             <input type="text" name="business_account_id" class="form-control" value="{{ old('business_account_id', $settings->business_account_id) }}">
-                            <div class="form-text text-primary">Must be the <strong>WhatsApp Business Account ID</strong> (WABA ID), not the App ID or Phone Number ID. Found in Meta App Dashboard > WhatsApp > API Setup.</div>
+                            <div class="form-text">In Meta App Dashboard → WhatsApp → API Setup, select your phone and copy the <strong>WhatsApp Business Account ID</strong>. The business portfolio has a separate ID.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold">Phone Number ID</label>

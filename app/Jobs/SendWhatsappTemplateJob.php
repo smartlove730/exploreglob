@@ -92,21 +92,9 @@ class SendWhatsappTemplateJob implements ShouldQueue
             return;
         }
 
+        $phoneNumberModel = $account->currentPhoneNumber();
         $phoneNumberId = $account->phone_number_id;
-        $phoneNumberModel = null;
-
-        if ($phoneNumberId) {
-            $phoneNumberModel = $account->phoneNumbers()->where('phone_number_id', $phoneNumberId)->first();
-        }
-        
-        if (!$phoneNumberModel) {
-            $phoneNumberModel = $account->phoneNumbers()->first();
-            if ($phoneNumberModel) {
-                $phoneNumberId = $phoneNumberModel->phone_number_id;
-            }
-        }
-
-        if (!$phoneNumberId || !$phoneNumberModel) {
+        if (!$phoneNumberModel?->canSend()) {
             Log::error('SendWhatsappTemplateJob: No phone number id found for account ' . $account->id);
             if ($lock) $lock->release();
             return;
