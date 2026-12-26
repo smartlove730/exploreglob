@@ -330,6 +330,18 @@
                         </div>
                     </div>
 
+                    @if($isPending)
+                        <form id="activatePhoneForm" class="mb-3" autocomplete="off">
+                            <label for="activationPin" class="form-label">Two-step verification PIN</label>
+                            <div class="d-flex gap-2">
+                                <input id="activationPin" type="password" class="form-control" inputmode="numeric"
+                                    pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="off">
+                                <button type="submit" class="btn btn-success text-nowrap">Register phone</button>
+                            </div>
+                            <p class="small text-muted mt-2">Enter the six-digit PIN you intend to use for this phone's two-step verification.</p>
+                            <p id="activationResult" class="small" role="status"></p>
+                        </form>
+                    @endif
                     <div class="d-flex gap-2">
                         <button class="btn btn-sm btn-light flex-grow-1" onclick="syncPhoneNumber()" id="syncBtn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="me-1"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
@@ -495,7 +507,8 @@
             loginConfig = {
                 config_id: WA_CONFIG_ID,
                 response_type: 'code',
-                override_default_response_type: true
+                override_default_response_type: true,
+                extras: { setup: {}, sessionInfoVersion: '3' }
             };
         } else {
             // Legacy flow
@@ -522,10 +535,21 @@
                 const code = response.authResponse.code;
                 console.log('[Rankly] Got auth code from FB.login, submitting to backend...');
 
-                // Wait a brief moment for the postMessage to arrive with waba_id + phone_number_id
-                setTimeout(() => {
+                // The session event can arrive after the login callback.
+                (async () => {
+                    for (let attempt = 0; attempt < 100 && (!capturedWabaId || !capturedPhoneNumberId); attempt++) {
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    if (!code || !capturedWabaId || !capturedPhoneNumberId) {
+                        document.querySelectorAll('#mainConnectBtn, #headerConnectBtn').forEach(btn => {
+                            btn.disabled = false;
+                            btn.textContent = 'Connect with Meta';
+                        });
+                        showResult('error', 'Connection incomplete', 'Meta did not return the business and phone IDs. Please retry signup.');
+                        return;
+                    }
                     submitEmbeddedSignup(code, capturedWabaId, capturedPhoneNumberId);
-                }, 800);
+                })();
             } else {
                 console.log('[Rankly] User cancelled or did not authorize');
                 // Re-enable buttons
@@ -584,6 +608,35 @@
         titleEl.textContent = title;
         messageEl.textContent = message;
         overlay.style.display = 'flex';
+    }
+
+    const activatePhoneForm = document.getElementById('activatePhoneForm');
+    if (activatePhoneForm) {
+        activatePhoneForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const pinInput = document.getElementById('activationPin');
+            const result = document.getElementById('activationResult');
+            const button = activatePhoneForm.querySelector('button[type="submit"]');
+            button.disabled = true;
+            try {
+                const response = await fetch("{{ route('admin.whatsapp.phone-numbers.activate') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                    body: JSON.stringify({ pin: pinInput.value })
+                });
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    location.reload();
+                } else {
+                    result.textContent = data.message || 'Registration failed. Check the PIN and phone verification.';
+                }
+            } catch {
+                result.textContent = 'Could not complete registration. Please try again.';
+            } finally {
+                pinInput.value = '';
+                button.disabled = false;
+            }
+        });
     }
 
     // ─── Sync phone number status ───
@@ -677,3 +730,4 @@
 })();
 </script>
 @endpush
+

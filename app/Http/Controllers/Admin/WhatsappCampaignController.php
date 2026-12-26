@@ -221,9 +221,9 @@ class WhatsappCampaignController extends Controller
         
         foreach ($contactIdsToMessage as $contactId) {
             if ($delay) {
-                \App\Jobs\SendWhatsappTemplateJob::dispatch($account->id, $template->id, $contactId, $components, $campaign->id)->delay($delay);
+                \App\Jobs\SendWhatsappTemplateJob::dispatch($account->id, $template->id, $contactId, $components, $campaign->id)->delay($delay)->onQueue('whatsapp-outbound');
             } else {
-                \App\Jobs\SendWhatsappTemplateJob::dispatch($account->id, $template->id, $contactId, $components, $campaign->id);
+                \App\Jobs\SendWhatsappTemplateJob::dispatch($account->id, $template->id, $contactId, $components, $campaign->id)->onQueue('whatsapp-outbound');
             }
             $queuedCount++;
         }
@@ -301,7 +301,7 @@ class WhatsappCampaignController extends Controller
 
         // Update up to $dailyLimit jobs in the queue that are delayed, setting them to now
         $updated = \DB::table('jobs')
-            ->where('queue', 'whatsapp')
+            ->whereIn('queue', ['whatsapp', 'whatsapp-outbound'])
             ->where('payload', 'like', '%campaignId%;i:' . $campaign->id . ';%')
             ->where('available_at', '>', now()->timestamp)
             ->orderBy('available_at', 'asc')
@@ -342,3 +342,4 @@ class WhatsappCampaignController extends Controller
         return redirect()->back()->with('success', 'Campaign deleted successfully.');
     }
 }
+

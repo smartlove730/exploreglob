@@ -28,6 +28,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->validateCsrfTokens(except: [
+            '/whatsapp/webhook',
             '/whatsapp/message/recieved',
             '/facebook/webhook',
             '/webhook/facebook',
@@ -43,3 +44,4 @@ $app->useStoragePath(__DIR__.'/../storage_new');
 $app->useBootstrapPath(__DIR__.'/../bootstrap_new');
 
 return $app;
+

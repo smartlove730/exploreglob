@@ -77,6 +77,42 @@ class WhatsappController extends Controller
         ]);
         
         $body = $request->all();
+
+        if (($body['object'] ?? null) === 'whatsapp_business_account') {
+            foreach ($body['entry'] ?? [] as $entry) {
+                foreach ($entry['changes'] ?? [] as $change) {
+                    $value = $change['value'] ?? [];
+                    $items = [];
+                    if (($change['field'] ?? null) === 'messages') {
+                        foreach (['messages', 'statuses'] as $key) {
+                            foreach ($value[$key] ?? [] as $item) {
+                                $single = $value;
+                                unset($single['messages'], $single['statuses']);
+                                $single[$key] = [$item];
+                                $items[] = $single;
+                            }
+                        }
+                    }
+                    if (!$items) {
+                        $items[] = $value;
+                    }
+                    foreach ($items as $single) {
+                        $event = $body;
+                        $event['entry'] = [array_merge($entry, [
+                            'changes' => [array_merge($change, ['value' => $single])],
+                        ])];
+                        $this->processWebhookPayload($event);
+                    }
+                }
+            }
+            return response('EVENT_RECEIVED', 200);
+        }
+
+        return $this->processWebhookPayload($body);
+    }
+
+    private function processWebhookPayload(array $body)
+    {
         
         if (isset($body['object']) && $body['object'] === 'whatsapp_business_account') {
             
@@ -90,7 +126,13 @@ class WhatsappController extends Controller
                 $event = $value['event'] ?? null;
                 
                 if ($templateName && $language && $event) {
-                    $templates = \App\Models\WhatsappTemplate::with('account')->where('name', $templateName)
+                    $wabaId = $body['entry'][0]['id'] ?? null;
+                    if (!$wabaId) {
+                        return response('EVENT_RECEIVED', 200);
+                    }
+                    $templates = \App\Models\WhatsappTemplate::with('account')
+                        ->whereHas('account', fn ($query) => $query->where('business_account_id', $wabaId))
+                        ->where('name', $templateName)
                         ->where('language', $language)
                         ->get();
                         
@@ -154,7 +196,11 @@ class WhatsappController extends Controller
                         $msgBody = $message['button']['text'];
                     }
                     
-                    $messageId = $message['id'];
+                    $messageId = $message['id'] ?? null;
+                    if (!$messageId || !$from || !$phoneNumberId ||
+                        \App\Models\WhatsappMessage::where('whatsapp_message_id', $messageId)->exists()) {
+                        return response('EVENT_RECEIVED', 200);
+                    }
                     
                     // Get contact profile name if available
                     $contactName = $value['contacts'][0]['profile']['name'] ?? $from;
@@ -228,7 +274,7 @@ class WhatsappController extends Controller
                             $targetMessageId = $message['reaction']['message_id'] ?? null;
                             
                             if ($targetMessageId) {
-                                $targetMessage = \App\Models\WhatsappMessage::where('whatsapp_message_id', $targetMessageId)->first();
+                                $targetMessage = \App\Models\WhatsappMessage::where('whatsapp_conversation_id', $conversation->id)->where('whatsapp_message_id', $targetMessageId)->first();
                                 if ($targetMessage) {
                                     // Empty emoji means reaction was removed
                                     $targetMessage->update([
@@ -351,19 +397,7 @@ class WhatsappController extends Controller
                         broadcast(new \App\Events\WhatsappMessageReceived($dbMessage))->toOthers();
                     }
 
-                    if ($dbMessage && $status === 'failed' && $dbMessage->whatsapp_campaign_id) {
-                        $errorMsg = $updateData['error_message'] ?? '';
-                        if (stripos($errorMsg, 'undeliverable') !== false || (isset($error['code']) && $error['code'] == 131026)) {
-                            $contactId = $dbMessage->conversation->whatsapp_contact_id ?? null;
-                            if ($contactId) {
-                                $contactToDel = \App\Models\WhatsappContact::find($contactId);
-                                if ($contactToDel) {
-                                    Log::info('Webhook: Contact soft deleted due to undeliverable campaign message', ['contact_id' => $contactToDel->id]);
-                                    $contactToDel->delete();
-                                }
-                            }
-                        }
-                    }
+
                 }
             }
             
@@ -395,3 +429,4 @@ class WhatsappController extends Controller
         }
     }
 }
+

@@ -49,6 +49,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::post('/phone-numbers/sync', [WhatsappPhoneNumberController::class, 'syncStatus'])->name('phone-numbers.sync');
         Route::post('/phone-numbers/disconnect', [WhatsappPhoneNumberController::class, 'disconnect'])->name('phone-numbers.disconnect');
         Route::put('/phone-numbers/profile', [WhatsappPhoneNumberController::class, 'updateProfile'])->name('phone-numbers.profile.update');
+        Route::post('/phone-numbers/activate', [WhatsappPhoneNumberController::class, 'activatePhone'])->middleware('throttle:5,1')->name('phone-numbers.activate');
         Route::post('/phone-numbers/register', [WhatsappPhoneNumberController::class, 'register'])->name('phone-numbers.register');
         Route::post('/phone-numbers/request-code', [WhatsappPhoneNumberController::class, 'requestCode'])->name('phone-numbers.request-code');
         Route::post('/phone-numbers/verify-code', [WhatsappPhoneNumberController::class, 'verifyCode'])->name('phone-numbers.verify-code');
@@ -107,3 +108,4 @@ Route::get('/whatsapp/webhook', [WhatsappController::class, 'verify'])->name('wh
 Route::post('/whatsapp/webhook', [WhatsappController::class, 'handleWebhook']);
 Route::get('/whatsapp/message/recieved', [WhatsappController::class, 'verify']);
 Route::post('/whatsapp/message/recieved', [WhatsappController::class, 'handleWebhook']);
+

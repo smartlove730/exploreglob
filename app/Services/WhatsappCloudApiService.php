@@ -312,13 +312,13 @@ class WhatsappCloudApiService
                 ->get($mediaUrl);
             
             if (!$response->successful()) {
-                Log::error('Failed to download media', ['url' => $mediaUrl, 'status' => $response->status()]);
+                Log::error('Failed to download media', ['status' => $response->status()]);
                 return null;
             }
             
             $extension = $this->getExtensionFromMimeType($mimeType);
             $storagePath = 'whatsapp-media/' . date('Y/m');
-            $fileName = $filename ?: (uniqid('wa_') . '.' . $extension);
+            $fileName = 'wa_' . bin2hex(random_bytes(16)) . '.' . $extension;
             
             // Ensure unique filename
             $fullPath = $storagePath . '/' . $fileName;
@@ -370,3 +370,4 @@ class WhatsappCloudApiService
         return $map[$mimeType] ?? 'bin';
     }
 }
+
